@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}My Notes{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">My Notes</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">My Notes</h1>
+  <a href="{% url 'resources:note_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New note</a>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.total }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'important' %}active{% endif %}" href="?view=important">Important <span class="badge text-bg-light">{{ counts.important }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'bookmarked' %}active{% endif %}" href="?view=bookmarked">Bookmarked <span class="badge text-bg-light">{{ counts.bookmarked }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'archived' %}active{% endif %}" href="?view=archived">Archived <span class="badge text-bg-light">{{ counts.archived }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-4">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search title or content">
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="tag" class="form-select" aria-label="Filter by tag">
+        <option value="">All tags</option>
+        {% for t in filter_tags %}
+          <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == selected_tag %}selected{% endif %}>#{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="category" class="form-select" aria-label="Filter by category">
+        <option value="">All categories</option>
+        {% for value, label in category_choices %}
+          <option value="{{ value }}" {% if value == selected_category %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="status" class="form-select" aria-label="Filter by revision status">
+        <option value="">Any revision status</option>
+        {% for value, label in status_choices %}
+          <option value="{{ value }}" {% if value == selected_status %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="mt-2 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    <a class="btn btn-light btn-sm" href="?view={{ mode }}">Reset</a>
+  </div>
+</form>
+
+{% if notes %}
+  {% for note in notes %}
+    <div class="sv-card note-card mb-3">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div class="flex-grow-1" style="min-width: 0;">
+          <h2 class="h5 mb-1">
+            <a href="{% url 'resources:note_detail' note.pk %}" class="text-decoration-none">{{ note.title }}</a>
+          </h2>
+          <div class="small text-muted mb-2">
+            <span class="badge text-bg-light">{{ note.get_category_display }}</span>
+            {% if note.revision_status == "needs_revision" %}
+              <span class="badge text-bg-warning">Needs revision</span>
+            {% elif note.revision_status == "revised" %}
+              <span class="badge text-bg-success">Revised</span>
+            {% endif %}
+            {% if note.subject %}<i class="bi bi-collection ms-1"></i> {{ note.subject.name }}{% endif %}
+            {% if note.course %} › {{ note.course.title }}{% endif %}
+            · {{ note.updated_at|date:"d M Y" }}
+          </div>
+          {% if note.plain_text %}<p class="text-muted mb-2">{{ note.plain_text|truncatechars:200 }}</p>{% endif %}
+          {% for tag in note.tags.all %}
+            <a href="?view={{ mode }}&amp;tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-1 flex-shrink-0">
+          <form method="post" action="{% url 'resources:note_toggle' note.pk 'important' %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-light btn-sm {% if note.is_important %}text-warning{% endif %}" type="submit"
+                    aria-label="Toggle important"><i class="bi {% if note.is_important %}bi-star-fill{% else %}bi-star{% endif %}"></i></button>
+          </form>
+          <form method="post" action="{% url 'resources:note_toggle' note.pk 'bookmark' %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-light btn-sm {% if note.is_bookmarked %}text-primary{% endif %}" type="submit"
+                    aria-label="Toggle bookmark"><i class="bi {% if note.is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  {% include "partials/pagination.html" %}
+{% elif q or selected_subject or selected_tag or selected_category or selected_status %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-search"></i>
+    <p class="mt-2 mb-0">No notes match your filters.</p>
+  </div>
+{% elif mode == "archived" %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-archive"></i>
+    <p class="mt-2 mb-0">No archived notes.</p>
+  </div>
+{% elif mode != "all" %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-journal-text"></i>
+    <p class="mt-2 mb-0">Nothing here yet.</p>
+  </div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-journal-text"></i>
+    <p class="mt-2 mb-2">You have no notes yet.</p>
+    <a href="{% url 'resources:note_create' %}" class="btn btn-primary btn-sm">Write your first note</a>
+  </div>
+{% endif %}
+{% endblock %}

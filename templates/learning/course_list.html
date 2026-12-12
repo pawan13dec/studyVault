@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}My Courses{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">My Courses</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">My Courses</h1>
+  <a href="{% url 'learning:course_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New course</a>
+</div>
+
+<form method="get" class="sv-card mb-3">
+  <div class="row g-2">
+    <div class="col-md-6">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search courses">
+    </div>
+    <div class="col-md-4">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-outline-primary" type="submit">Apply</button></div>
+  </div>
+</form>
+
+{% if courses %}
+  <div class="sv-card p-0">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr><th>Course</th><th>Subject</th><th>Topics</th><th style="min-width:160px;">Progress</th></tr>
+        </thead>
+        <tbody>
+          {% for course in courses %}
+            <tr>
+              <td><a href="{% url 'learning:course_detail' course.pk %}" class="fw-semibold text-decoration-none">{{ course.title }}</a></td>
+              <td>{{ course.subject.name }}</td>
+              <td>{{ course.completed_topic_count }}/{{ course.topic_count }}</td>
+              <td>
+                {% include "partials/progress_bar.html" with percent=course.progress_percent %}
+                <span class="small text-muted">{{ course.progress_percent }}%</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q or selected_subject %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-search"></i>
+    <p class="mt-2 mb-0">No courses match your filters.</p>
+  </div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-journal-bookmark"></i>
+    <p class="mt-2 mb-2">You have no courses yet. Create a subject first, then add courses to it.</p>
+    <a href="{% url 'learning:course_create' %}" class="btn btn-primary btn-sm">Create a course</a>
+  </div>
+{% endif %}
+{% endblock %}

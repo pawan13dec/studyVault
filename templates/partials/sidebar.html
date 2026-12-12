@@ -1,0 +1,22 @@
+<aside class="app-sidebar" id="appSidebar" aria-label="Main navigation">
+  <div class="sidebar-brand">
+    <i class="bi bi-mortarboard-fill"></i><span class="sidebar-label">StudyVault</span>
+  </div>
+  <nav class="sidebar-nav">
+    {% for item in nav_items %}
+      {% if item.url %}
+        <a class="sidebar-link {% if item.active %}active{% endif %}" href="{{ item.url }}"
+           title="{{ item.label }}" {% if item.active %}aria-current="page"{% endif %}>
+          <i class="bi {{ item.icon }}"></i><span class="sidebar-label">{{ item.label }}</span>
+        </a>
+      {% else %}
+        <span class="sidebar-link disabled" aria-disabled="true"
+              title="{{ item.label }} - coming in Phase {{ item.phase }}">
+          <i class="bi {{ item.icon }}"></i>
+          <span class="sidebar-label">{{ item.label }}</span>
+          <span class="sidebar-badge sidebar-label">Phase {{ item.phase }}</span>
+        </span>
+      {% endif %}
+    {% endfor %}
+  </nav>
+</aside>

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}My Subjects{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">My Subjects</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">My Subjects</h1>
+  <a href="{% url 'learning:subject_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New subject</a>
+</div>
+
+<form method="get" class="sv-card mb-3">
+  <div class="row g-2">
+    <div class="col-md-7">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search by name, description or goal">
+    </div>
+    <div class="col-md-3">
+      <select name="sort" class="form-select" aria-label="Sort subjects">
+        <option value="name" {% if sort == "name" %}selected{% endif %}>Name (A-Z)</option>
+        <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+        <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest first</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-outline-primary" type="submit">Apply</button></div>
+  </div>
+</form>
+
+{% if subjects %}
+  <div class="row g-3">
+    {% for subject in subjects %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sv-card h-100 d-flex flex-column">
+          {% if subject.cover_image %}<img src="{{ subject.cover_image.url }}" class="cover-img mb-3" alt="">{% endif %}
+          <h2 class="h5 mb-1">
+            <a href="{% url 'learning:subject_detail' subject.pk %}" class="text-decoration-none stretched-link">{{ subject.name }}</a>
+          </h2>
+          {% if subject.learning_goal %}<p class="text-muted small mb-2"><i class="bi bi-bullseye"></i> {{ subject.learning_goal }}</p>{% endif %}
+          <p class="small text-muted mb-3">
+            {{ subject.course_count }} course{{ subject.course_count|pluralize }} ·
+            {{ subject.completed_topic_count }}/{{ subject.topic_count }} topics done
+          </p>
+          <div class="mt-auto">
+            {% include "partials/progress_bar.html" with percent=subject.progress_percent %}
+            <div class="small text-muted mt-1">{{ subject.progress_percent }}% complete</div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-search"></i>
+    <p class="mt-2 mb-0">No subjects match "{{ q }}".</p>
+  </div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-collection"></i>
+    <p class="mt-2 mb-2">You have no subjects yet.</p>
+    <a href="{% url 'learning:subject_create' %}" class="btn btn-primary btn-sm">Create your first subject</a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base_auth.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-1">{{ page_title }}</h1>
+<p class="text-muted">{{ page_subtitle }}</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% block hidden_fields %}{% endblock %}
+  {% include "partials/form_fields.html" with form=form %}
+  <button class="btn btn-primary w-100" type="submit">{{ submit_label }}</button>
+</form>
+<div class="mt-3 small">{% block footer %}{% endblock %}</div>
+{% endblock %}

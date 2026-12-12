@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/49.2.1/ckeditor5.css">
+{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'resources:note_list' %}">My Notes</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ heading }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<form method="post" novalidate id="noteForm">
+  {% csrf_token %}
+  {{ form.loaded_version }}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="sv-card">
+        <h1 class="h5 mb-3">{{ heading }}</h1>
+        {% include "partials/field.html" with field=form.title %}
+
+        <div id="noteEditor"
+             data-upload-url="{% url 'resources:note_image_upload' %}"
+             data-csrf-token="{{ csrf_token }}">
+          <label for="{{ form.content.id_for_label }}" class="form-label">{{ form.content.label }}</label>
+          {{ form.content }}
+          {% for error in form.content.errors %}
+            <div class="invalid-feedback d-block">{{ error }}</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="sv-card">
+        <h2 class="h6 mb-3">Organize</h2>
+        {% include "partials/field.html" with field=form.category %}
+        {% include "partials/field.html" with field=form.revision_status %}
+        {% include "partials/field.html" with field=form.subject %}
+        {% include "partials/field.html" with field=form.course %}
+        {% include "partials/field.html" with field=form.topic %}
+        {% include "partials/field.html" with field=form.tags_text %}
+        {% include "partials/field.html" with field=form.is_important %}
+        {% include "partials/field.html" with field=form.is_bookmarked %}
+        <p class="form-text mb-0">Tip: sirf topic chuno, course aur subject apne aap bhar jayenge.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-3 d-flex gap-2">
+    <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+    {% if object %}
+      <a class="btn btn-light" href="{% url 'resources:note_detail' object.pk %}">Cancel</a>
+    {% else %}
+      <a class="btn btn-light" href="{% url 'resources:note_list' %}">Cancel</a>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.ckeditor.com/ckeditor5/49.2.1/ckeditor5.js"></script>
+<script src="{% static 'js/note_editor.js' %}"></script>
+{% endblock %}

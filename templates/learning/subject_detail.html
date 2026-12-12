@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.name }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'learning:subject_list' %}">My Subjects</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ subject.name }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ subject.name }}</h1>
+    {% if subject.learning_goal %}<p class="text-muted mb-0"><i class="bi bi-bullseye"></i> Goal: {{ subject.learning_goal }}</p>{% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'learning:subject_update' subject.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+    <a href="{% url 'learning:subject_delete' subject.pk %}" class="btn btn-outline-danger btn-sm">Delete</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Courses</h2>
+        <a href="{% url 'learning:course_create' %}?subject={{ subject.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add course</a>
+      </div>
+      {% if courses %}
+        <ul class="list-group list-group-flush">
+          {% for course in courses %}
+            <li class="list-group-item px-0">
+              <div class="d-flex justify-content-between">
+                <a href="{% url 'learning:course_detail' course.pk %}" class="fw-semibold text-decoration-none">{{ course.title }}</a>
+                <span class="small text-muted">{{ course.completed_topic_count }}/{{ course.topic_count }} topics</span>
+              </div>
+              <div class="mt-2">{% include "partials/progress_bar.html" with percent=course.progress_percent %}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-journal-bookmark"></i>
+          <p class="mt-2 mb-0">No courses in this subject yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card">
+      {% if subject.cover_image %}<img src="{{ subject.cover_image.url }}" class="cover-img mb-3" alt="">{% endif %}
+      <h2 class="h6">Overall progress</h2>
+      {% include "partials/progress_bar.html" with percent=progress_percent %}
+      <p class="small text-muted mt-1 mb-3">{{ progress_percent }}% · {{ subject.completed_topic_count }} of {{ subject.topic_count }} topics completed</p>
+      {% if subject.description %}<h2 class="h6">About</h2><p class="small mb-0">{{ subject.description|linebreaksbr }}</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

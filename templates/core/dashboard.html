@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 mb-1">Hello, {{ user.first_name|default:user.username }} 👋</h1>
+  <p class="text-muted mb-0">Here's where your learning stands today.</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl">
+    {% include "partials/stat_card.html" with label="Subjects" value=stats.subjects icon="bi-collection" tone="primary" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "partials/stat_card.html" with label="Courses" value=stats.courses icon="bi-journal-bookmark" tone="info" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "partials/stat_card.html" with label="Topics" value=stats.topics icon="bi-list-check" tone="warning" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "partials/stat_card.html" with label="Topics completed" value=stats.completed_topics icon="bi-check2-circle" tone="success" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "partials/stat_card.html" with label="Notes" value=stats.notes icon="bi-journal-text" tone="primary" %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Recently added subjects</h2>
+      {% if recent_subjects %}
+        <ul class="list-group list-group-flush">
+          {% for subject in recent_subjects %}
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <a href="{% url 'learning:subject_detail' subject.pk %}" class="text-decoration-none">{{ subject.name }}</a>
+              <span class="text-muted small">{{ subject.course_count }} course{{ subject.course_count|pluralize }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-collection"></i>
+          <p class="mt-2 mb-2">No subjects yet. Create your first one to get started.</p>
+          <a href="{% url 'learning:subject_create' %}" class="btn btn-primary btn-sm">Create subject</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Recent notes</h2>
+        <a href="{% url 'resources:note_list' %}" class="small">View all</a>
+      </div>
+      {% if recent_notes %}
+        <ul class="list-group list-group-flush">
+          {% for note in recent_notes %}
+            <li class="list-group-item px-0">
+              <a href="{% url 'resources:note_detail' note.pk %}" class="text-decoration-none">{{ note.title }}</a>
+              <div class="text-muted small">
+                {% if note.subject %}{{ note.subject.name }} · {% endif %}{{ note.updated_at|timesince }} ago
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-journal-text"></i>
+          <p class="mt-2 mb-2">No notes yet.</p>
+          <a href="{% url 'resources:note_create' %}" class="btn btn-primary btn-sm">Write a note</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Topic completion</h2>
+      {% if stats.topics %}
+        <div class="progress" role="progressbar" aria-valuenow="{{ stats.topic_completion_percent }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar bg-success" style="width: {{ stats.topic_completion_percent }}%">{{ stats.topic_completion_percent }}%</div>
+        </div>
+        <p class="text-muted small mt-2 mb-0">{{ stats.completed_topics }} of {{ stats.topics }} topics completed.</p>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-bar-chart"></i>
+          <p class="mt-2 mb-0">Progress will appear once you add topics.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

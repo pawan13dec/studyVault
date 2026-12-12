@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'resources:note_list' %}">My Notes</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ note.title|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+{% if note.is_archived %}
+  <div class="alert alert-secondary">This note is archived, so it's hidden from your main notes list.</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <h1 class="h3 mb-0">{{ note.title }}</h1>
+        {% if note.is_important %}<i class="bi bi-star-fill text-warning fs-5" title="Important"></i>{% endif %}
+      </div>
+      <div class="small text-muted mb-3">Updated {{ note.updated_at|date:"d M Y, H:i" }}</div>
+      {% if note.tags.all %}
+        <div class="mb-3">
+          {% for tag in note.tags.all %}
+            <a href="{% url 'resources:note_list' %}?tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <hr>
+      {% if note.content %}
+        {# |safe sirf isliye theek hai kyunki Note.save() content ko nh3 se sanitize karta hai. #}
+        <article class="note-content">{{ note.content|safe }}</article>
+      {% else %}
+        <p class="text-muted mb-0">This note has no content yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Actions</h2>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'resources:note_update' note.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        <form method="post" action="{% url 'resources:note_toggle' note.pk 'important' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-warning btn-sm" type="submit">
+            <i class="bi {% if note.is_important %}bi-star-fill{% else %}bi-star{% endif %}"></i>
+            {% if note.is_important %}Unmark important{% else %}Mark important{% endif %}
+          </button>
+        </form>
+        <form method="post" action="{% url 'resources:note_toggle' note.pk 'bookmark' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-primary btn-sm" type="submit">
+            <i class="bi {% if note.is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+            {% if note.is_bookmarked %}Remove bookmark{% else %}Bookmark{% endif %}
+          </button>
+        </form>
+        <form method="post" action="{% url 'resources:note_toggle' note.pk 'archive' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-secondary btn-sm" type="submit">
+            <i class="bi bi-archive"></i> {% if note.is_archived %}Unarchive{% else %}Archive{% endif %}
+          </button>
+        </form>
+        <a href="{% url 'resources:note_delete' note.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+      </div>
+    </div>
+
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Revision status</h2>
+      <form method="post" action="{% url 'resources:note_revision' note.pk %}" class="d-flex gap-2">
+        {% csrf_token %}
+        <select name="status" class="form-select form-select-sm" aria-label="Revision status">
+          {% for value, label in revision_choices %}
+            <option value="{{ value }}" {% if value == note.revision_status %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline-primary btn-sm" type="submit">Update</button>
+      </form>
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-3">Details</h2>
+      <dl class="small mb-0">
+        <dt>Category</dt><dd>{{ note.get_category_display }}</dd>
+        {% if note.subject %}
+          <dt>Subject</dt>
+          <dd><a href="{% url 'learning:subject_detail' note.subject_id %}">{{ note.subject.name }}</a></dd>
+        {% endif %}
+        {% if note.course %}
+          <dt>Course</dt>
+          <dd><a href="{% url 'learning:course_detail' note.course_id %}">{{ note.course.title }}</a></dd>
+        {% endif %}
+        {% if note.topic %}<dt>Topic</dt><dd>{{ note.topic.title }}</dd>{% endif %}
+        <dt>Created</dt><dd class="mb-0">{{ note.created_at|date:"d M Y, H:i" }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

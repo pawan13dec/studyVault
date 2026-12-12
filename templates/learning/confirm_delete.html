@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+<div class="sv-card" style="max-width: 560px;">
+  <h1 class="h5">{{ heading }}</h1>
+  <p class="mb-1">Are you sure you want to delete <strong>{{ object }}</strong>?</p>
+  <p class="text-muted small">{{ warning }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Yes, delete</button>
+    <button class="btn btn-light" type="button" onclick="history.back()">Cancel</button>
+  </form>
+</div>
+{% endblock %}
