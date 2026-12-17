@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ attempt.quiz_title }}{% endblock %}
+
+{% block content %}
+<div id="quizApp"
+     data-remaining="{% if remaining_seconds is not None %}{{ remaining_seconds }}{% endif %}"
+     data-save-url="{% url 'assessments:attempt_save' attempt.pk %}">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-0">{{ attempt.quiz_title }}</h1>
+      <div class="small text-muted">
+        <span id="answeredCount">0</span> of {{ total }} answered · <span id="saveStatus">Answers save automatically</span>
+      </div>
+    </div>
+    {% if remaining_seconds is not None %}
+      <div class="sv-card py-2 px-3 text-center">
+        <div class="small text-muted">Time left</div>
+        <div class="fs-4 fw-semibold" id="timer">--:--</div>
+      </div>
+    {% endif %}
+  </div>
+
+  <form method="post" id="quizForm" action="{% url 'assessments:attempt_submit' attempt.pk %}" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-lg-9">
+        {% for item in items %}
+          <section class="sv-card quiz-question" data-index="{{ forloop.counter0 }}">
+            <div class="d-flex justify-content-between flex-wrap gap-1">
+              <span class="badge text-bg-light">Question {{ forloop.counter }} of {{ total }}</span>
+              <span class="small text-muted">{{ item.points }} point{{ item.points|pluralize }} · {{ item.hint }}</span>
+            </div>
+            <h2 class="h5 my-3">{{ item.text|linebreaksbr }}</h2>
+
+            {% if item.type == "short" %}
+              <input type="text" name="q_{{ item.id }}" value="{{ item.text_answer }}" maxlength="255"
+                     class="form-control" autocomplete="off" placeholder="Type your answer">
+            {% elif item.type == "multiple" %}
+              {% for option in item.options %}
+                <div class="form-check quiz-option">
+                  <input class="form-check-input" type="checkbox" name="q_{{ item.id }}" value="{{ option.id }}"
+                         id="o_{{ item.id }}_{{ option.id }}" {% if option.id in item.selected %}checked{% endif %}>
+                  <label class="form-check-label d-block" for="o_{{ item.id }}_{{ option.id }}">{{ option.text }}</label>
+                </div>
+              {% endfor %}
+            {% else %}
+              {% for option in item.options %}
+                <div class="form-check quiz-option">
+                  <input class="form-check-input" type="radio" name="q_{{ item.id }}" value="{{ option.id }}"
+                         id="o_{{ item.id }}_{{ option.id }}" {% if option.id in item.selected %}checked{% endif %}>
+                  <label class="form-check-label d-block" for="o_{{ item.id }}_{{ option.id }}">{{ option.text }}</label>
+                </div>
+              {% endfor %}
+            {% endif %}
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="review_{{ item.id }}" id="review_{{ item.id }}" {% if item.marked %}checked{% endif %}>
+                <label class="form-check-label" for="review_{{ item.id }}">Mark for review</label>
+              </div>
+              <button type="button" class="btn btn-link btn-sm p-0 clear-answer">Clear answer</button>
+            </div>
+          </section>
+        {% endfor %}
+
+        <div class="d-flex justify-content-between mt-3">
+          <button type="button" class="btn btn-outline-secondary" id="prevBtn"><i class="bi bi-arrow-left"></i> Previous</button>
+          <button type="button" class="btn btn-primary" id="nextBtn">Next <i class="bi bi-arrow-right"></i></button>
+        </div>
+      </div>
+
+      <div class="col-lg-3">
+        <div class="sv-card">
+          <h2 class="h6 mb-3">Questions</h2>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for item in items %}
+              <button type="button" class="btn btn-outline-secondary btn-sm quiz-nav-btn" data-index="{{ forloop.counter0 }}">{{ forloop.counter }}</button>
+            {% endfor %}
+          </div>
+          <div class="small text-muted mb-3">
+            <span class="badge text-bg-success">&nbsp;</span> answered
+            <span class="badge text-bg-warning">&nbsp;</span> marked
+          </div>
+          <button type="button" class="btn btn-success w-100" id="submitBtn" data-bs-toggle="modal" data-bs-target="#submitModal">
+            <i class="bi bi-check2-circle"></i> Submit quiz
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="modal fade" id="submitModal" tabindex="-1" aria-labelledby="submitModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="submitModalLabel">Submit this quiz?</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="submitSummary"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Keep working</button>
+          <button type="button" class="btn btn-success" id="confirmSubmit">Yes, submit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/quiz_take.js' %}"></script>
+{% endblock %}

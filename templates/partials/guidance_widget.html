@@ -1,0 +1,28 @@
+<div class="row g-3 mt-1">
+  <div class="col-12">
+    <div class="sv-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0"><i class="bi bi-stars"></i> Recommended for you</h2>
+        <a href="{% url 'guidance:home' %}" class="small">All guidance</a>
+      </div>
+      {% if guidance.items %}
+        {% for rec in guidance.items %}
+          <div class="d-flex justify-content-between align-items-start gap-3 border-bottom py-2">
+            <div>
+              <span class="badge text-bg-{% if rec.kind == 'weak_topic' %}danger{% else %}warning{% endif %}">{{ rec.get_kind_display }}</span>
+              <strong class="ms-1">{{ rec.area_name }}</strong>
+              {% if rec.subject_name and rec.area_kind == "topic" %}<span class="text-muted small">· {{ rec.subject_name }}</span>{% endif %}
+              {% if rec.reasons %}<div class="small text-muted">{{ rec.reasons.0 }}</div>{% endif %}
+            </div>
+            <span class="badge text-bg-light">{{ rec.score_rounded }}/100</span>
+          </div>
+        {% endfor %}
+      {% elif guidance.has_run %}
+        <p class="small text-muted mb-0">Nothing urgent right now. Keep taking quizzes and reviewing flashcards, and guidance will adapt.</p>
+      {% else %}
+        <p class="small text-muted mb-0">Guidance appears as you take quizzes, review flashcards and practice questions.
+          <a href="{% url 'guidance:home' %}">Open the assistant</a>.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>

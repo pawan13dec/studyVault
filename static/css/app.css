@@ -140,3 +140,57 @@ body { background: var(--sv-bg); color: var(--sv-text); }
 .note-content mark.pen-green { background: transparent; color: #128A00; }
 .ck-editor__editable_inline { min-height: 320px; }
 .note-card:hover { border-color: #C7D2FE; }
+/* Phase 4: study materials */
+.material-frame { width: 100%; height: 75vh; border: 1px solid var(--sv-border); border-radius: 10px; background: #fff; }
+.material-text {
+  background: #F8FAFC; border: 1px solid var(--sv-border); border-radius: 10px;
+  padding: 1rem; max-height: 70vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: .9rem; margin: 0;
+}
+.material-icon { font-size: 1.8rem; color: var(--sv-primary); }
+/* Phase 5: diagrams */
+.mermaid-view {
+  overflow: auto; text-align: center; padding: 1rem; background: #fff;
+  border: 1px solid var(--sv-border); border-radius: 10px; min-height: 120px;
+}
+.mermaid-view svg { max-width: 100%; height: auto; }
+.mermaid-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .875rem; }
+.mermaid-preview {
+  overflow: auto; padding: .75rem; background: #fff; border: 1px solid var(--sv-border);
+  border-radius: 10px; min-height: 200px; max-height: 420px; text-align: center;
+}
+.mermaid-preview svg { max-width: 100%; height: auto; }
+.diagram-thumb { width: 100%; height: 160px; object-fit: cover; border-radius: 10px; background: #F3F4F6; }
+.diagram-placeholder {
+  height: 160px; display: flex; align-items: center; justify-content: center;
+  background: #EEF2FF; color: var(--sv-primary); font-size: 2.5rem; border-radius: 10px;
+}
+.diagram-image { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--sv-border); }
+/* Phase 6: quizzes */
+.quiz-nav-btn { width: 42px; }
+.opt-row { border: 1px solid var(--sv-border); border-radius: 10px; padding: .5rem .75rem; margin-bottom: .5rem; }
+.opt-correct { background: #DCFCE7; border-color: #16A34A; }
+.opt-wrong { background: #FEE2E2; border-color: #DC2626; }
+.quiz-option { border: 1px solid var(--sv-border); border-radius: 10px; padding: .6rem .75rem .6rem 2.25rem; margin-bottom: .5rem; }
+.quiz-option:hover { background: #F8FAFC; }
+/* Phase 7: interview preparation */
+.answer-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.practice-question { font-size: 1.3rem; line-height: 1.5; }
+.practice-details summary { cursor: pointer; font-weight: 600; color: var(--sv-primary); }
+/* Phase 8: planner */
+.calendar-wrap { overflow-x: auto; }
+.calendar { min-width: 760px; table-layout: fixed; background: #fff; }
+.calendar-day { height: 120px; vertical-align: top; padding: .35rem !important; }
+.calendar-other { background: #F9FAFB; }
+.calendar-other .calendar-date { color: #9CA3AF; }
+.calendar-today { background: #EFF6FF; box-shadow: inset 0 0 0 2px var(--sv-primary); }
+.calendar-task {
+  display: block; font-size: .75rem; padding: .1rem .35rem; margin-top: .2rem; border-radius: 6px;
+  background: #E0E7FF; color: #3730A3; text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.calendar-task.done { background: #DCFCE7; color: #166534; text-decoration: line-through; }
+.calendar-task.overdue { background: #FEE2E2; color: #991B1B; }
+/* Phase 10A: analytics */
+.chart-box { position: relative; height: 260px; }
+.timer-clock { font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 600; }

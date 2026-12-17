@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Interview Preparation{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Interview Preparation</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Interview Preparation</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'interview:practice' %}" class="btn btn-success"><i class="bi bi-play-fill"></i> Practice</a>
+    <a href="{% url 'interview:readiness' %}" class="btn btn-outline-secondary"><i class="bi bi-speedometer2"></i> Readiness</a>
+    <a href="{% url 'interview:history' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history"></i> History</a>
+    <a href="{% url 'interview:question_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add question</a>
+  </div>
+</div>
+
+{% if counts.total %}
+  <div class="sv-card mb-3">
+    <div class="d-flex justify-content-between small mb-1">
+      <span>{{ counts.mastered }} of {{ counts.total }} questions mastered</span><strong>{{ readiness_percent }}%</strong>
+    </div>
+    {% include "partials/progress_bar.html" with percent=readiness_percent %}
+  </div>
+{% endif %}
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.total }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'new' %}active{% endif %}" href="?view=new">New <span class="badge text-bg-light">{{ counts.new }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'learning' %}active{% endif %}" href="?view=learning">Learning <span class="badge text-bg-light">{{ counts.learning }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'needs_revision' %}active{% endif %}" href="?view=needs_revision">Needs revision <span class="badge text-bg-light">{{ counts.needs_revision }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'mastered' %}active{% endif %}" href="?view=mastered">Mastered <span class="badge text-bg-light">{{ counts.mastered }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'saved' %}active{% endif %}" href="?view=saved">Saved <span class="badge text-bg-light">{{ counts.saved }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-4"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search questions, answers or explanations"></div>
+    <div class="col-6 col-lg-3">
+      <select name="category" class="form-select" aria-label="Filter by category">
+        <option value="">All categories</option>
+        {% for value, label in category_choices %}
+          <option value="{{ value }}" {% if value == selected_category %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="difficulty" class="form-select" aria-label="Filter by difficulty">
+        <option value="">Any difficulty</option>
+        {% for value, label in difficulty_choices %}
+          <option value="{{ value }}" {% if value == selected_difficulty %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg-3">
+      <select name="tag" class="form-select" aria-label="Filter by tag">
+        <option value="">All tags</option>
+        {% for t in filter_tags %}
+          <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == selected_tag %}selected{% endif %}>#{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="mt-2 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    <a class="btn btn-light btn-sm" href="?view={{ mode }}">Reset</a>
+  </div>
+</form>
+
+{% if questions %}
+  {% for question in questions %}
+    <div class="sv-card note-card mb-3">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div class="flex-grow-1" style="min-width: 0;">
+          <h2 class="h6 mb-2"><a href="{% url 'interview:question_detail' question.pk %}" class="text-decoration-none">{{ question.text|truncatechars:160 }}</a></h2>
+          <div class="small mb-2">
+            <span class="badge text-bg-light">{{ question.get_category_display }}</span>
+            <span class="badge text-bg-{{ question.difficulty_color }}">{{ question.get_difficulty_display }}</span>
+            <span class="badge text-bg-{{ question.status_color }}">{{ question.get_status_display }}</span>
+            {% if question.has_answer %}<span class="text-muted ms-1"><i class="bi bi-pencil-square"></i> answer written</span>{% endif %}
+          </div>
+          {% for tag in question.tags.all %}
+            <a href="?view={{ mode }}&amp;tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-1 flex-shrink-0">
+          <form method="post" action="{% url 'interview:question_save' question.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-light btn-sm {% if question.is_saved %}text-warning{% endif %}" type="submit" aria-label="Toggle saved">
+              <i class="bi {% if question.is_saved %}bi-star-fill{% else %}bi-star{% endif %}"></i></button>
+          </form>
+          <form method="post" action="{% url 'interview:question_status' question.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input type="hidden" name="status" value="mastered">
+            <button class="btn btn-light btn-sm {% if question.status == 'mastered' %}text-success{% endif %}" type="submit" aria-label="Mark mastered" title="Mark mastered">
+              <i class="bi bi-check-circle{% if question.status == 'mastered' %}-fill{% endif %}"></i></button>
+          </form>
+          <form method="post" action="{% url 'interview:question_status' question.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input type="hidden" name="status" value="needs_revision">
+            <button class="btn btn-light btn-sm {% if question.status == 'needs_revision' %}text-warning{% endif %}" type="submit" aria-label="Mark needs revision" title="Mark needs revision">
+              <i class="bi bi-flag{% if question.status == 'needs_revision' %}-fill{% endif %}"></i></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  {% include "partials/pagination.html" %}
+{% elif q or selected_category or selected_difficulty or selected_tag %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No questions match your filters.</p></div>
+{% elif mode != "all" %}
+  <div class="sv-card empty-state"><i class="bi bi-briefcase"></i><p class="mt-2 mb-0">Nothing here yet.</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-briefcase"></i>
+    <p class="mt-2 mb-2">Your question bank is empty. Add your own questions, or start with a ready-made pack of {{ 33 }} common questions across 11 categories.</p>
+    <div class="d-flex justify-content-center gap-2">
+      <form method="post" action="{% url 'interview:import_starter' %}">
+        {% csrf_token %}<button class="btn btn-primary btn-sm" type="submit">Import starter questions</button>
+      </form>
+      <a href="{% url 'interview:question_create' %}" class="btn btn-outline-primary btn-sm">Add my own</a>
+    </div>
+  </div>
+{% endif %}
+
+{% if counts.total %}
+  <form method="post" action="{% url 'interview:import_starter' %}" class="mt-3 text-center">
+    {% csrf_token %}<button class="btn btn-link btn-sm" type="submit">Import starter questions (skips ones you already have)</button>
+  </form>
+{% endif %}
+{% endblock %}

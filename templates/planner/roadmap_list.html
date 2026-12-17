@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Roadmaps{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:home' %}">Study Planner</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Roadmaps</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Roadmaps</h1>
+  <a href="{% url 'planner:roadmap_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New roadmap</a>
+</div>
+
+<form method="get" class="sv-card mb-3">
+  <div class="d-flex gap-2">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search roadmaps">
+    <button class="btn btn-outline-primary" type="submit">Search</button>
+  </div>
+</form>
+
+{% if roadmaps %}
+  <div class="row g-3">
+    {% for roadmap in roadmaps %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sv-card h-100 d-flex flex-column">
+          <h2 class="h5 mb-1"><a href="{% url 'planner:roadmap_detail' roadmap.pk %}" class="text-decoration-none">{{ roadmap.title }}</a></h2>
+          {% if roadmap.subject %}<div class="small text-muted mb-2"><i class="bi bi-collection"></i> {{ roadmap.subject.name }}</div>{% endif %}
+          {% if roadmap.description %}<p class="small text-muted">{{ roadmap.description|truncatechars:110 }}</p>{% endif %}
+          <div class="mt-auto">
+            <div class="d-flex justify-content-between small"><span>{{ roadmap.done_step_count }}/{{ roadmap.step_count }} steps</span><strong>{{ roadmap.progress_percent }}%</strong></div>
+            {% include "partials/progress_bar.html" with percent=roadmap.progress_percent %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No roadmaps match "{{ q }}".</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-signpost-split"></i>
+    <p class="mt-2 mb-2">No roadmaps yet. List the steps of something you want to learn, in order.</p>
+    <a href="{% url 'planner:roadmap_create' %}" class="btn btn-primary btn-sm">Create a roadmap</a>
+  </div>
+{% endif %}
+{% endblock %}

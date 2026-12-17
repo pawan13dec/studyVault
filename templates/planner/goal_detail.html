@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ goal.title }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:home' %}">Study Planner</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:goal_list' %}">Goals</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ goal.title|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ goal.title }}</h1>
+    <div class="text-muted small">
+      <span class="badge text-bg-light">{{ goal.get_period_display }}</span> {{ goal.period_label }}
+      {% if goal.period != "daily" %}({{ goal.period_start|date:"d M" }} – {{ goal.period_end|date:"d M Y" }}){% endif %}
+      {% if goal.state == "upcoming" %}<span class="badge text-bg-info">Upcoming</span>
+      {% elif goal.state == "past" %}<span class="badge text-bg-secondary">Past</span>{% endif %}
+      {% if goal.subject %}· <a href="{% url 'learning:subject_detail' goal.subject_id %}">{{ goal.subject.name }}</a>{% endif %}
+    </div>
+    {% if goal.description %}<p class="mt-2 mb-0">{{ goal.description|linebreaksbr }}</p>{% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'planner:task_create' %}?goal={{ goal.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add task</a>
+    <a href="{% url 'planner:goal_update' goal.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+    <a href="{% url 'planner:goal_delete' goal.pk %}" class="btn btn-outline-danger btn-sm">Delete</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4 order-lg-2">
+    <div class="sv-card">
+      <h2 class="h6">Progress</h2>
+      <div class="d-flex justify-content-between small"><span>{{ goal.done_count }} of {{ goal.task_count }} tasks done</span><strong>{{ goal.progress_percent }}%</strong></div>
+      {% include "partials/progress_bar.html" with percent=goal.progress_percent %}
+      {% if goal.progress_percent == 100 and goal.task_count %}<div class="badge text-bg-success mt-2">Goal achieved 🎉</div>{% endif %}
+
+      {% if goal.target_minutes %}
+        <hr>
+        <h2 class="h6">Time budget</h2>
+        <div class="d-flex justify-content-between small"><span>{{ goal.done_minutes }} of {{ goal.target_minutes }} min done</span><strong>{{ goal.time_percent }}%</strong></div>
+        {% include "partials/progress_bar.html" with percent=goal.time_percent %}
+        <div class="small text-muted mt-1">
+          Planned: {{ goal.planned_minutes }} min
+          {% if goal.planned_minutes > goal.target_minutes %}<span class="text-warning">(more than your budget)</span>
+          {% elif goal.planned_minutes < goal.target_minutes %}({{ goal.target_minutes|add:"0" }} min budget){% endif %}
+        </div>
+        <div class="small text-muted">Time comes from task estimates, not a stopwatch.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-8 order-lg-1">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-2">Open tasks</h2>
+      {% for task in open_tasks %}
+        {% include "planner/_task_row.html" %}
+      {% empty %}
+        <p class="small text-muted mb-0">{% if goal.task_count %}All tasks are done!{% else %}No tasks yet. Add tasks to track this goal's progress.{% endif %}</p>
+      {% endfor %}
+    </div>
+    {% if done_tasks %}
+      <div class="sv-card">
+        <h2 class="h6 mb-2">Completed</h2>
+        {% for task in done_tasks %}{% include "planner/_task_row.html" %}{% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

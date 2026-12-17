@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}AI Learning Assistant{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">AI Learning Assistant</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+  <h1 class="h3 mb-0"><i class="bi bi-stars"></i> AI Learning Assistant</h1>
+  <form method="post" action="{% url 'guidance:refresh' %}">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat"></i> Refresh insights</button>
+  </form>
+</div>
+<p class="text-muted mb-1">
+  A transparent coach built from <em>your own</em> quizzes, flashcards, interview practice, notes and study time.
+  Weak areas and revision use explainable rules; the pass-chance estimate uses a small model trained only on your data.
+</p>
+{% if last_run %}
+  <p class="small text-muted">Updated {{ last_run.created_at|timesince }} ago · {{ last_run.areas_evaluated }} area{{ last_run.areas_evaluated|pluralize }} checked · method {{ last_run.algorithm_version }}</p>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="sv-card h-100 d-flex justify-content-between align-items-center gap-3">
+      <div><h2 class="h6 mb-1"><i class="bi bi-graph-up-arrow"></i> Performance prediction</h2>
+        <p class="small text-muted mb-0">Your chance of passing the next quiz in each topic.</p></div>
+      <a href="{% url 'guidance:predictions' %}" class="btn btn-outline-primary btn-sm">Open</a>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="sv-card h-100 d-flex justify-content-between align-items-center gap-3">
+      <div><h2 class="h6 mb-1"><i class="bi bi-calendar-week"></i> Suggested study plan</h2>
+        <p class="small text-muted mb-0">The next 7 days, fitted to your daily study goal.</p></div>
+      <a href="{% url 'guidance:plan' %}" class="btn btn-outline-primary btn-sm">Open</a>
+    </div>
+  </div>
+</div>
+
+{% if last_run.areas_evaluated == 0 %}
+  <div class="sv-card empty-state mb-3">
+    <i class="bi bi-clipboard-data"></i>
+    <p class="mt-2 mb-2"><strong>Not enough data yet.</strong> Guidance needs real performance data for a topic or subject: take a quiz,
+      review flashcards (3 or more), or practice interview questions, all linked to a subject or topic.</p>
+    <a href="{% url 'assessments:quiz_list' %}" class="btn btn-primary btn-sm">Quiz Center</a>
+    <a href="{% url 'revision:overview' %}" class="btn btn-outline-primary btn-sm">Flashcards</a>
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <h2 class="h5 mb-3">Weak areas</h2>
+    {% for rec in weak %}
+      <div class="sv-card mb-3">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <h3 class="h6 mb-1">{{ rec.area_name }}{% if rec.subject_name and rec.area_kind == "topic" %} <span class="text-muted fw-normal">· {{ rec.subject_name }}</span>{% endif %}</h3>
+            <span class="badge text-bg-{{ rec.confidence_color }}">{{ rec.get_confidence_display }} confidence</span>
+            {% if rec.area_kind == "subject" %}<span class="badge text-bg-light">whole subject</span>{% endif %}
+          </div>
+          <form method="post" action="{% url 'guidance:dismiss' rec.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-light btn-sm" type="submit" title="Not helpful: hide for {{ rules.cooldown }} days" aria-label="Dismiss"><i class="bi bi-x-lg"></i></button>
+          </form>
+        </div>
+        <div class="d-flex justify-content-between small mt-2"><span>Weakness score</span><strong>{{ rec.score_rounded }}/100</strong></div>
+        <div class="progress mb-2" style="height: 8px;" role="progressbar" aria-valuenow="{{ rec.score_rounded }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar bg-danger" style="width: {{ rec.score_rounded }}%"></div>
+        </div>
+        <ul class="small mb-2">{% for reason in rec.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+        <div class="d-flex flex-wrap gap-2">
+          {% for label, url in rec.action_links %}<a href="{{ url }}" class="btn btn-outline-primary btn-sm">{{ label }}</a>{% endfor %}
+        </div>
+      </div>
+    {% empty %}
+      {% if last_run.areas_evaluated %}
+        <div class="sv-card empty-state"><i class="bi bi-emoji-smile"></i><p class="mt-2 mb-0">No weak areas found. Great work!</p></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="col-lg-6">
+    <h2 class="h5 mb-3">Revise next</h2>
+    {% for rec in revise %}
+      <div class="sv-card mb-3">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <h3 class="h6 mb-1">{{ rec.area_name }}{% if rec.subject_name and rec.area_kind == "topic" %} <span class="text-muted fw-normal">· {{ rec.subject_name }}</span>{% endif %}</h3>
+            <span class="badge text-bg-{{ rec.confidence_color }}">{{ rec.get_confidence_display }} confidence</span>
+          </div>
+          <form method="post" action="{% url 'guidance:dismiss' rec.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-light btn-sm" type="submit" title="Not helpful: hide for {{ rules.cooldown }} days" aria-label="Dismiss"><i class="bi bi-x-lg"></i></button>
+          </form>
+        </div>
+        <div class="d-flex justify-content-between small mt-2"><span>Revision priority</span><strong>{{ rec.score_rounded }}/100</strong></div>
+        <div class="progress mb-2" style="height: 8px;" role="progressbar" aria-valuenow="{{ rec.score_rounded }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar bg-warning" style="width: {{ rec.score_rounded }}%"></div>
+        </div>
+        <ul class="small mb-2">{% for reason in rec.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+        <div class="d-flex flex-wrap gap-2">
+          {% for label, url in rec.action_links %}<a href="{{ url }}" class="btn btn-outline-primary btn-sm">{{ label }}</a>{% endfor %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="sv-card empty-state"><i class="bi bi-check2-circle"></i><p class="mt-2 mb-0">Nothing needs urgent revision.</p></div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if next_topics or area_steps %}
+  <h2 class="h5 mb-3">Next steps</h2>
+  <div class="row g-3 mb-4">
+    {% if next_topics %}
+      <div class="col-lg-5">
+        <div class="sv-card h-100">
+          <h3 class="h6 mb-3"><i class="bi bi-signpost-split"></i> Up next to learn</h3>
+          {% for entry in next_topics %}
+            <div class="border-bottom py-2">
+              <a href="{% url 'learning:course_detail' entry.course.pk %}" class="fw-semibold text-decoration-none">{{ entry.topic.title }}</a>
+              <div class="small text-muted">{{ entry.reason }} · {{ entry.subject }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    {% if area_steps %}
+      <div class="{% if next_topics %}col-lg-7{% else %}col-12{% endif %}">
+        <div class="sv-card h-100">
+          <h3 class="h6 mb-3"><i class="bi bi-bullseye"></i> Practice for your weak and revision areas</h3>
+          {% for step in area_steps %}
+            <div class="border-bottom py-2">
+              <div class="fw-semibold">{{ step.rec.area_name }}</div>
+              <ul class="small mb-0 ps-3">
+                {% if step.quiz %}
+                  <li>Practice quiz: <a href="{% url 'assessments:quiz_detail' step.quiz.pk %}">{{ step.quiz.title }}</a>
+                    ({{ step.quiz.question_count }} question{{ step.quiz.question_count|pluralize }}{% if not step.quiz.last_attempt %}, not attempted yet{% endif %})</li>
+                {% endif %}
+                {% for material in step.materials %}
+                  <li>Resource: <a href="{% url 'resources:material_detail' material.pk %}">{{ material.title }}</a></li>
+                {% endfor %}
+                {% if step.interview %}
+                  <li>{{ step.interview.total }} interview question{{ step.interview.total|pluralize }} linked
+                    {% if step.interview.needs_revision %}({{ step.interview.needs_revision }} marked Needs revision){% endif %}
+                    · <a href="{% url 'interview:question_list' %}?view=needs_revision">Open</a></li>
+                {% endif %}
+              </ul>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3"><i class="bi bi-clock-history"></i> Your study patterns <span class="text-muted small">(last {{ patterns.days }} days)</span></h2>
+      {% if patterns.has_data %}
+        <div class="row text-center small mb-3">
+          <div class="col-4"><div class="text-muted">Active days</div><strong>{{ patterns.active_days }} / {{ patterns.days }}</strong></div>
+          <div class="col-4"><div class="text-muted">Avg on active days</div><strong>{{ patterns.avg_per_active_day }} min</strong></div>
+          <div class="col-4"><div class="text-muted">Consistency</div><strong>{{ patterns.consistency_percent }}%</strong></div>
+        </div>
+        {% for day in patterns.weekday_minutes %}
+          <div class="d-flex align-items-center gap-2 small mb-1">
+            <span style="width: 2.2rem;">{{ day.name }}</span>
+            <div class="progress flex-grow-1" style="height: 6px;"><div class="progress-bar" style="width: {{ day.width }}%"></div></div>
+            <span class="text-muted" style="width: 3.5rem;">{{ day.minutes }} min</span>
+          </div>
+        {% endfor %}
+        <ul class="small mt-3 mb-0">
+          {% if patterns.best_weekday %}<li>You study the most on <strong>{{ patterns.best_weekday }}s</strong>.</li>{% endif %}
+          {% if patterns.top_subject %}<li>Most studied subject (30 days): <strong>{{ patterns.top_subject }}</strong>.</li>{% endif %}
+          {% if patterns.task_rate %}<li>You finished {{ patterns.task_rate.done }} of {{ patterns.task_rate.total }} tasks due in the last 30 days ({{ patterns.task_rate.percent }}%).</li>{% endif %}
+          {% if patterns.quiz_improvement is not None %}<li>Your last 3 quiz scores average {{ patterns.quiz_improvement }} points {% if patterns.quiz_improvement >= 0 %}higher{% else %}lower{% endif %} than the 3 before.</li>{% endif %}
+        </ul>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-stopwatch"></i><p class="mt-2 mb-2">Log some study time to see your patterns.</p>
+          <a href="{% url 'analytics:session_list' %}" class="btn btn-primary btn-sm">Study sessions</a></div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if last_run %}
+    <div class="col-lg-6">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">What guidance can see</h2>
+        <div class="row text-center small g-3">
+          <div class="col-6"><div class="text-muted">Quiz attempts</div><strong>{{ last_run.coverage.quiz_attempts }}</strong></div>
+          <div class="col-6"><div class="text-muted">Flashcards</div><strong>{{ last_run.coverage.flashcards }}</strong> <span class="text-muted">({{ last_run.coverage.card_reviews }} recent reviews)</span></div>
+          <div class="col-6"><div class="text-muted">Interview questions</div><strong>{{ last_run.coverage.interview_questions }}</strong></div>
+          <div class="col-6"><div class="text-muted">Notes</div><strong>{{ last_run.coverage.notes }}</strong></div>
+        </div>
+        {% if last_run.coverage.quiz_unlinked or last_run.coverage.flashcards_unlinked or last_run.coverage.interview_unlinked or last_run.coverage.notes_unlinked %}
+          <div class="alert alert-warning small mt-3 mb-0">
+            <i class="bi bi-link-45deg"></i> Some items can't be used because they are not linked to a subject or topic:
+            {% if last_run.coverage.quiz_unlinked %}{{ last_run.coverage.quiz_unlinked }} quiz attempt{{ last_run.coverage.quiz_unlinked|pluralize }} have no subject or topic. {% endif %}
+            {% if last_run.coverage.flashcards_unlinked %}{{ last_run.coverage.flashcards_unlinked }} flashcard{{ last_run.coverage.flashcards_unlinked|pluralize }}. {% endif %}
+            {% if last_run.coverage.interview_unlinked %}{{ last_run.coverage.interview_unlinked }} interview question{{ last_run.coverage.interview_unlinked|pluralize }}. {% endif %}
+            {% if last_run.coverage.notes_unlinked %}{{ last_run.coverage.notes_unlinked }} note{{ last_run.coverage.notes_unlinked|pluralize }}. {% endif %}
+            Linking them gives better guidance.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<div class="sv-card">
+  <details>
+    <summary class="fw-semibold">How this works ({{ rules.version }})</summary>
+    <div class="small mt-3">
+      <p><strong>Areas.</strong> Your data is grouped by topic (or by subject when no topic is set).</p>
+      <p><strong>Weakness score (0-100).</strong> A weighted mix of: recent quiz average, quiz attempts below the pass mark, share of wrong answers,
+        flashcards rated Difficult in the last {{ rules.window }} days, flashcards you forgot, and notes or interview questions marked Needs revision.
+        Only signals you actually have are used. An area is called weak at {{ rules.weak_threshold }} or more, and only when there is real performance data
+        (a quiz attempt, 3+ flashcard reviews, or interview practice) and at least {{ rules.min_evidence_points }} evidence points.</p>
+      <p><strong>Confidence.</strong> Low, medium or high depending on how much evidence sits behind the score. It is not a probability.</p>
+      <p><strong>Revision priority (0-100).</strong> Weakness, days since your last activity (full weight at {{ rules.stale_days }} days), overdue flashcards,
+        and Needs revision flags. Shown from {{ rules.revise_threshold }} up.</p>
+      <p class="mb-0"><strong>Dismiss</strong> hides a card for {{ rules.cooldown }} days; it returns only if the reason still applies.
+        These numbers are practical rules of thumb, not validated science.</p>
+    </div>
+  </details>
+</div>
+{% endblock %}

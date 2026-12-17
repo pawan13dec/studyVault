@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Flashcards &amp; Revision{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Flashcards &amp; Revision</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Flashcards &amp; Revision</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'revision:card_list' %}" class="btn btn-outline-secondary"><i class="bi bi-card-list"></i> All cards</a>
+    <a href="{% url 'revision:history' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history"></i> History</a>
+    <a href="{% url 'revision:card_bulk' %}" class="btn btn-outline-primary"><i class="bi bi-list-ul"></i> Add many</a>
+    <a href="{% url 'revision:card_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New card</a>
+  </div>
+</div>
+
+{% if not overview.total %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-card-text"></i>
+    <p class="mt-2 mb-2">No flashcards yet. Create cards and revise them at the right time.</p>
+    <a href="{% url 'revision:card_create' %}" class="btn btn-primary btn-sm">Create a card</a>
+    <a href="{% url 'revision:card_bulk' %}" class="btn btn-outline-primary btn-sm">Add many at once</a>
+  </div>
+{% else %}
+  <div class="sv-card mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="stat-label">Today's queue</div>
+        <div class="stat-value">{{ overview.queue_total }}</div>
+        <div class="small text-muted">{{ overview.due }} due · {{ overview.new_available }} new · {{ overview.reviewed_today }} reviewed today</div>
+      </div>
+      {% if overview.queue_total %}
+        <a href="{% url 'revision:study' %}" class="btn btn-success btn-lg"><i class="bi bi-play-fill"></i> Start revision</a>
+      {% else %}
+        <div class="text-success"><i class="bi bi-check2-circle"></i> All caught up for today!</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">New</div><div class="stat-value">{{ overview.new }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Learning</div><div class="stat-value text-info">{{ overview.learning }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Mastered</div><div class="stat-value text-success">{{ overview.mastered }}</div><div class="small text-muted">interval {{ mastery_days }}+ days</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Recall rate (30 days)</div><div class="stat-value">{% if recall_rate is not None %}{{ recall_rate }}%{% else %}—{% endif %}</div><div class="small text-muted">self-rated</div></div></div>
+  </div>
+
+  <div class="sv-card mb-3">
+    <div class="d-flex justify-content-between small mb-1">
+      <span>Mastery <span class="text-muted">({{ overview.mastered }} of {{ overview.active }} active cards{% if overview.suspended %}, {{ overview.suspended }} suspended{% endif %})</span></span>
+      <strong>{{ overview.mastery_percent }}%</strong>
+    </div>
+    {% include "partials/progress_bar.html" with percent=overview.mastery_percent %}
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">Next 7 days</h2>
+        {% for day in forecast %}
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small">
+              <span>{% if day.is_today %}Today{% else %}{{ day.date|date:"D, d M" }}{% endif %}</span><strong>{{ day.count }}</strong>
+            </div>
+            {% include "partials/progress_bar.html" with percent=day.width %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">Reviews, last 7 days</h2>
+        {% for day in activity %}
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small"><span>{{ day.date|date:"D, d M" }}</span><strong>{{ day.count }}</strong></div>
+            {% include "partials/progress_bar.html" with percent=day.width %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">By subject</h2>
+        {% for row in subjects %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small">
+              <span>{{ row.name }} <span class="text-muted">· {{ row.mastered }}/{{ row.total }}{% if row.due %} · {{ row.due }} due{% endif %}</span></span>
+              <strong>{{ row.percent }}%</strong>
+            </div>
+            {% include "partials/progress_bar.html" with percent=row.percent %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

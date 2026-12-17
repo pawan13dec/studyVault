@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Flashcards{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'revision:overview' %}">Flashcards &amp; Revision</a></li>
+    <li class="breadcrumb-item active" aria-current="page">All cards</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Flashcards</h1>
+  <div class="d-flex gap-2">
+    <a href="{% url 'revision:card_bulk' %}" class="btn btn-outline-primary"><i class="bi bi-list-ul"></i> Add many</a>
+    <a href="{% url 'revision:card_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New card</a>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.total }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'due' %}active{% endif %}" href="?view=due">Due <span class="badge text-bg-light">{{ counts.due }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'new' %}active{% endif %}" href="?view=new">New <span class="badge text-bg-light">{{ counts.new }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'learning' %}active{% endif %}" href="?view=learning">Learning <span class="badge text-bg-light">{{ counts.learning }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'mastered' %}active{% endif %}" href="?view=mastered">Mastered <span class="badge text-bg-light">{{ counts.mastered }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'suspended' %}active{% endif %}" href="?view=suspended">Suspended <span class="badge text-bg-light">{{ counts.suspended }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-6"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search questions and answers"></div>
+    <div class="col-6 col-lg-3">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-3">
+      <select name="tag" class="form-select" aria-label="Filter by tag">
+        <option value="">All tags</option>
+        {% for t in filter_tags %}
+          <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == selected_tag %}selected{% endif %}>#{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="mt-2 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    <a class="btn btn-light btn-sm" href="?view={{ mode }}">Reset</a>
+  </div>
+</form>
+
+{% if cards %}
+  {% for card in cards %}
+    <div class="sv-card note-card mb-2">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div class="flex-grow-1" style="min-width: 0;">
+          <a href="{% url 'revision:card_detail' card.pk %}" class="text-decoration-none fw-semibold">{{ card.front|truncatechars:140 }}</a>
+          <div class="small text-muted">{{ card.back|truncatechars:100 }}</div>
+          <div class="small mt-1">
+            {% if card.is_suspended %}
+              <span class="badge text-bg-dark">Suspended</span>
+            {% else %}
+              <span class="badge text-bg-{{ card.state_color }}">{{ card.state|capfirst }}</span>
+              {% if card.is_new %}
+                <span class="text-muted ms-1">not studied yet</span>
+              {% elif card.due_in_days < 0 %}
+                <span class="text-danger ms-1">overdue by {{ card.due_in_days|cut:"-" }} day{% if card.due_in_days != -1 %}s{% endif %}</span>
+              {% elif card.due_in_days == 0 %}
+                <span class="text-primary ms-1">due today</span>
+              {% else %}
+                <span class="text-muted ms-1">next in {{ card.due_in_days }} day{{ card.due_in_days|pluralize }}</span>
+              {% endif %}
+            {% endif %}
+            {% if card.subject %}<span class="text-muted ms-2"><i class="bi bi-collection"></i> {{ card.subject.name }}</span>{% endif %}
+            {% for tag in card.tags.all %}<span class="badge rounded-pill text-bg-primary ms-1">#{{ tag.name }}</span>{% endfor %}
+          </div>
+        </div>
+        <div class="d-flex gap-1 flex-shrink-0">
+          <form method="post" action="{% url 'revision:card_suspend' card.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-light btn-sm" type="submit" title="{% if card.is_suspended %}Resume{% else %}Suspend{% endif %}" aria-label="{% if card.is_suspended %}Resume card{% else %}Suspend card{% endif %}">
+              <i class="bi {% if card.is_suspended %}bi-play-circle{% else %}bi-pause-circle{% endif %}"></i></button>
+          </form>
+          <a href="{% url 'revision:card_update' card.pk %}" class="btn btn-light btn-sm" aria-label="Edit card"><i class="bi bi-pencil"></i></a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  {% include "partials/pagination.html" %}
+{% elif q or selected_subject or selected_tag %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No cards match your filters.</p></div>
+{% elif mode != "all" %}
+  <div class="sv-card empty-state"><i class="bi bi-card-text"></i><p class="mt-2 mb-0">No cards in this group.</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-card-text"></i>
+    <p class="mt-2 mb-2">You have no flashcards yet.</p>
+    <a href="{% url 'revision:card_create' %}" class="btn btn-primary btn-sm">Create a card</a>
+  </div>
+{% endif %}
+{% endblock %}

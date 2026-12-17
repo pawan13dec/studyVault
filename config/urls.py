@@ -9,6 +9,13 @@ urlpatterns = [
     path("", include("core.urls")),
     path("", include("learning.urls")),
     path("", include("resources.urls")),
+    path("", include("assessments.urls")),
+    path("", include("interview.urls")),
+    path("", include("planner.urls")),
+    path("", include("revision.urls")),
+    path("", include("guidance.urls")),
+    path("", include("analytics.urls")),
+
 ]
 
 # Dev mein media serve karna. Private files ke liye Phase 4 mein

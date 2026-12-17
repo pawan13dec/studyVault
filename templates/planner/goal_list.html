@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Goals{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:home' %}">Study Planner</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Goals</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Goals</h1>
+  <a href="{% url 'planner:goal_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New goal</a>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if scope == 'current' %}active{% endif %}" href="?view=current">Current <span class="badge text-bg-light">{{ counts.current }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if scope == 'upcoming' %}active{% endif %}" href="?view=upcoming">Upcoming <span class="badge text-bg-light">{{ counts.upcoming }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if scope == 'past' %}active{% endif %}" href="?view=past">Past <span class="badge text-bg-light">{{ counts.past }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if scope == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.all }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ scope }}">
+  <div class="d-flex gap-2">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search goals">
+    <button class="btn btn-outline-primary" type="submit">Search</button>
+  </div>
+</form>
+
+{% if goals %}
+  <div class="row g-3">
+    {% for goal in goals %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sv-card h-100 d-flex flex-column">
+          <h2 class="h6 mb-1"><a href="{% url 'planner:goal_detail' goal.pk %}" class="text-decoration-none">{{ goal.title }}</a></h2>
+          <div class="small text-muted mb-2">
+            <span class="badge text-bg-light">{{ goal.get_period_display }}</span> {{ goal.period_label }}
+            {% if goal.subject %}<br><i class="bi bi-collection"></i> {{ goal.subject.name }}{% endif %}
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex justify-content-between small"><span>{{ goal.done_count }}/{{ goal.task_count }} tasks</span><strong>{{ goal.progress_percent }}%</strong></div>
+            {% include "partials/progress_bar.html" with percent=goal.progress_percent %}
+            {% if goal.target_minutes %}
+              <div class="small text-muted mt-2">Time: {{ goal.done_minutes }} / {{ goal.target_minutes }} min done</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No goals match "{{ q }}".</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-bullseye"></i>
+    <p class="mt-2 mb-2">{% if scope == "all" %}You haven't set any goals yet.{% else %}No {{ scope }} goals.{% endif %}</p>
+    <a href="{% url 'planner:goal_create' %}" class="btn btn-primary btn-sm">Set a goal</a>
+  </div>
+{% endif %}
+{% endblock %}

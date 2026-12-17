@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Quiz Center{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Quiz Center</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Quiz Center</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'assessments:attempt_history' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history"></i> History</a>
+    <a href="{% url 'assessments:quiz_analytics' %}" class="btn btn-outline-secondary"><i class="bi bi-graph-up"></i> Analytics</a>
+    <a href="{% url 'assessments:quiz_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New quiz</a>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'active' %}active{% endif %}" href="?view=active">Active <span class="badge text-bg-light">{{ counts.active }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'archived' %}active{% endif %}" href="?view=archived">Archived <span class="badge text-bg-light">{{ counts.archived }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-5">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search quizzes">
+    </div>
+    <div class="col-6 col-lg-3">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="difficulty" class="form-select" aria-label="Filter by difficulty">
+        <option value="">Any difficulty</option>
+        {% for value, label in difficulty_choices %}
+          <option value="{{ value }}" {% if value == selected_difficulty %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg-2 d-flex gap-2">
+      <button class="btn btn-outline-primary flex-grow-1" type="submit">Apply</button>
+      <a class="btn btn-light" href="?view={{ mode }}">Reset</a>
+    </div>
+  </div>
+</form>
+
+{% if quizzes %}
+  <div class="row g-3">
+    {% for quiz in quizzes %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sv-card h-100 d-flex flex-column">
+          <h2 class="h5 mb-1"><a href="{% url 'assessments:quiz_detail' quiz.pk %}" class="text-decoration-none">{{ quiz.title }}</a></h2>
+          <div class="small text-muted mb-2">
+            <span class="badge text-bg-light">{{ quiz.get_difficulty_display }}</span>
+            {% if quiz.subject %}<i class="bi bi-collection ms-1"></i> {{ quiz.subject.name }}{% endif %}
+          </div>
+          <p class="small mb-2">
+            {{ quiz.question_count }} question{{ quiz.question_count|pluralize }}
+            {% if quiz.time_limit_minutes %}· {{ quiz.time_limit_minutes }} min{% endif %}
+            · pass {{ quiz.passing_score_percent }}%
+          </p>
+          <p class="small text-muted mb-3">
+            {% if quiz.attempt_count %}{{ quiz.attempt_count }} attempt{{ quiz.attempt_count|pluralize }} · best {{ quiz.best_score|floatformat:0 }}%{% else %}Not attempted yet{% endif %}
+          </p>
+          <div class="mt-auto d-flex gap-2">
+            {% if quiz.active_attempt_id %}
+              <a href="{% url 'assessments:attempt_take' quiz.active_attempt_id %}" class="btn btn-warning btn-sm"><i class="bi bi-play-fill"></i> Resume</a>
+            {% elif quiz.question_count and not quiz.is_archived %}
+              <form method="post" action="{% url 'assessments:quiz_start' quiz.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-play-fill"></i> Start</button>
+              </form>
+            {% endif %}
+            <a href="{% url 'assessments:quiz_detail' quiz.pk %}" class="btn btn-outline-secondary btn-sm">Manage</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q or selected_subject or selected_difficulty %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No quizzes match your filters.</p></div>
+{% elif mode == "archived" %}
+  <div class="sv-card empty-state"><i class="bi bi-archive"></i><p class="mt-2 mb-0">No archived quizzes.</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-patch-question"></i>
+    <p class="mt-2 mb-2">You have no quizzes yet. Create one and add some questions.</p>
+    <a href="{% url 'assessments:quiz_create' %}" class="btn btn-primary btn-sm">Create your first quiz</a>
+  </div>
+{% endif %}
+{% endblock %}

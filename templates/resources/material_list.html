@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Study Materials{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Study Materials</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Study Materials</h1>
+  <div class="d-flex gap-2">
+    <a href="{% url 'resources:material_add_link' %}" class="btn btn-outline-primary"><i class="bi bi-link-45deg"></i> Add link</a>
+    <a href="{% url 'resources:material_upload' %}" class="btn btn-primary"><i class="bi bi-upload"></i> Upload file</a>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.total }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'bookmarked' %}active{% endif %}" href="?view=bookmarked">Bookmarked <span class="badge text-bg-light">{{ counts.bookmarked }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'archived' %}active{% endif %}" href="?view=archived">Archived <span class="badge text-bg-light">{{ counts.archived }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-5">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search title, description, author or file name">
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="kind" class="form-select" aria-label="Filter by type">
+        <option value="">All types</option>
+        {% for value, label in kind_choices %}
+          <option value="{{ value }}" {% if value == selected_kind %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-3">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg-2">
+      <select name="tag" class="form-select" aria-label="Filter by tag">
+        <option value="">All tags</option>
+        {% for t in filter_tags %}
+          <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == selected_tag %}selected{% endif %}>#{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="mt-2 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    <a class="btn btn-light btn-sm" href="?view={{ mode }}">Reset</a>
+  </div>
+</form>
+
+{% if materials %}
+  {% for material in materials %}
+    <div class="sv-card note-card mb-3">
+      <div class="d-flex align-items-start gap-3">
+        <i class="bi {{ material.icon_class }} material-icon"></i>
+        <div class="flex-grow-1" style="min-width: 0;">
+          <h2 class="h5 mb-1">
+            <a href="{% url 'resources:material_detail' material.pk %}" class="text-decoration-none">{{ material.title }}</a>
+          </h2>
+          <div class="small text-muted mb-2">
+            <span class="badge text-bg-light">{{ material.get_kind_display }}{% if material.file_ext %} · {{ material.file_ext|cut:"."|upper }}{% endif %}</span>
+            {% if material.is_file %}{{ material.file_size|filesizeformat }} ·{% endif %}
+            {% if material.author %}{{ material.author }} ·{% endif %}
+            {% if material.subject %}<i class="bi bi-collection"></i> {{ material.subject.name }} ·{% endif %}
+            {{ material.created_at|date:"d M Y" }}
+          </div>
+          {% if material.description %}<p class="text-muted mb-2">{{ material.description|truncatechars:140 }}</p>{% endif %}
+          {% for tag in material.tags.all %}
+            <a href="?view={{ mode }}&amp;tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-1 flex-shrink-0">
+          {% if material.is_file %}
+            <a href="{% url 'resources:material_download' material.pk %}" class="btn btn-light btn-sm" aria-label="Download"><i class="bi bi-download"></i></a>
+          {% endif %}
+          <form method="post" action="{% url 'resources:material_toggle' material.pk 'bookmark' %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-light btn-sm {% if material.is_bookmarked %}text-primary{% endif %}" type="submit"
+                    aria-label="Toggle bookmark"><i class="bi {% if material.is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  {% include "partials/pagination.html" %}
+{% elif q or selected_kind or selected_subject or selected_tag %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-search"></i>
+    <p class="mt-2 mb-0">No materials match your filters.</p>
+  </div>
+{% elif mode == "archived" %}
+  <div class="sv-card empty-state"><i class="bi bi-archive"></i><p class="mt-2 mb-0">No archived materials.</p></div>
+{% elif mode == "bookmarked" %}
+  <div class="sv-card empty-state"><i class="bi bi-bookmark"></i><p class="mt-2 mb-0">No bookmarked materials.</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-folder2-open"></i>
+    <p class="mt-2 mb-2">Your library is empty. Upload a file or save a link.</p>
+    <a href="{% url 'resources:material_upload' %}" class="btn btn-primary btn-sm">Upload file</a>
+    <a href="{% url 'resources:material_add_link' %}" class="btn btn-outline-primary btn-sm">Add link</a>
+  </div>
+{% endif %}
+{% endblock %}

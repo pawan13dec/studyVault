@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ material.title }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'resources:material_list' %}">Study Materials</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ material.title|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+{% if material.is_archived %}
+  <div class="alert alert-secondary">This material is archived, so it's hidden from your main library.</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card">
+      <div class="d-flex align-items-start gap-3 mb-3">
+        <i class="bi {{ material.icon_class }} material-icon"></i>
+        <div>
+          <h1 class="h3 mb-1">{{ material.title }}</h1>
+          <span class="badge text-bg-light">{{ material.get_kind_display }}</span>
+        </div>
+      </div>
+
+      {% if material.kind == "youtube" and material.youtube_id %}
+        <div class="ratio ratio-16x9">
+          <iframe src="{{ material.youtube_embed_url }}" title="{{ material.title }}" loading="lazy"
+                  referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+      {% elif preview_kind == "pdf" %}
+        <iframe class="material-frame" src="{% url 'resources:material_preview' material.pk %}" title="PDF preview"></iframe>
+      {% elif preview_kind == "image" %}
+        <img src="{% url 'resources:material_preview' material.pk %}" class="img-fluid rounded" alt="{{ material.title }}">
+      {% elif preview_kind == "text" %}
+        {% if file_missing %}
+          <div class="alert alert-warning mb-0">The file is missing from storage.</div>
+        {% else %}
+          <pre class="material-text">{{ text_preview }}</pre>
+          {% if text_truncated %}<p class="small text-muted mt-2 mb-0">Preview shows only the beginning. Download the file to read the rest.</p>{% endif %}
+        {% endif %}
+      {% elif material.is_file %}
+        <div class="empty-state">
+          <i class="bi bi-file-earmark-arrow-down"></i>
+          <p class="mt-2 mb-0">Preview is not available for this file type. Download it to open.</p>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-box-arrow-up-right"></i>
+          <p class="mt-2 mb-0">This is an external link. Use "Open link" to read it.</p>
+        </div>
+      {% endif %}
+
+      {% if material.description %}
+        <hr>
+        <h2 class="h6">Description</h2>
+        <p class="mb-0">{{ material.description|linebreaksbr }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Actions</h2>
+      <div class="d-flex flex-wrap gap-2">
+        {% if material.is_file %}
+          <a href="{% url 'resources:material_download' material.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Download</a>
+        {% endif %}
+        {% if material.source_url %}
+          <a href="{{ material.source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="btn btn-primary btn-sm">
+            <i class="bi bi-box-arrow-up-right"></i> {% if material.is_file %}Original source{% else %}Open link{% endif %}
+          </a>
+        {% endif %}
+        <a href="{% url 'resources:material_update' material.pk %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        <form method="post" action="{% url 'resources:material_toggle' material.pk 'bookmark' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-primary btn-sm" type="submit">
+            <i class="bi {% if material.is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+            {% if material.is_bookmarked %}Remove bookmark{% else %}Bookmark{% endif %}
+          </button>
+        </form>
+        <form method="post" action="{% url 'resources:material_toggle' material.pk 'archive' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-secondary btn-sm" type="submit">
+            <i class="bi bi-archive"></i> {% if material.is_archived %}Unarchive{% else %}Archive{% endif %}
+          </button>
+        </form>
+        <a href="{% url 'resources:material_delete' material.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+      </div>
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-3">Details</h2>
+      <dl class="small mb-0">
+        {% if material.is_file %}
+          <dt>File</dt><dd>{{ material.original_name }}</dd>
+          <dt>Size</dt><dd>{{ material.file_size|filesizeformat }}</dd>
+        {% endif %}
+        {% if material.author %}<dt>Author / publisher</dt><dd>{{ material.author }}</dd>{% endif %}
+        {% if material.source_url %}<dt>Source</dt><dd class="text-break">{{ material.source_url }}</dd>{% endif %}
+        {% if material.subject %}
+          <dt>Subject</dt>
+          <dd><a href="{% url 'learning:subject_detail' material.subject_id %}">{{ material.subject.name }}</a></dd>
+        {% endif %}
+        {% if material.course %}
+          <dt>Course</dt>
+          <dd><a href="{% url 'learning:course_detail' material.course_id %}">{{ material.course.title }}</a></dd>
+        {% endif %}
+        {% if material.topic %}<dt>Topic</dt><dd>{{ material.topic.title }}</dd>{% endif %}
+        {% if material.tags.all %}
+          <dt>Tags</dt>
+          <dd>
+            {% for tag in material.tags.all %}
+              <a href="{% url 'resources:material_list' %}?tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+            {% endfor %}
+          </dd>
+        {% endif %}
+        <dt>Added</dt><dd class="mb-0">{{ material.created_at|date:"d M Y, H:i" }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

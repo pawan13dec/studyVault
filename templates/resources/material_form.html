@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'resources:material_list' %}">Study Materials</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ heading }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="sv-card" style="max-width: 720px;">
+  <h1 class="h5 mb-3">{{ heading }}</h1>
+  <form method="post" novalidate {% if form.is_multipart %}enctype="multipart/form-data"{% endif %}>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for field in form.visible_fields %}
+      {% include "partials/field.html" with field=field %}
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+      {% if object %}
+        <a class="btn btn-light" href="{% url 'resources:material_detail' object.pk %}">Cancel</a>
+      {% else %}
+        <a class="btn btn-light" href="{% url 'resources:material_list' %}">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

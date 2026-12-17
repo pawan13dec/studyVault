@@ -41,6 +41,12 @@ INSTALLED_APPS = [
     "core",
     "learning",
     "resources",
+    "assessments",
+    "interview",
+    "planner",
+    "revision",
+    "guidance",
+    "analytics",
 ]
 
 MIDDLEWARE = [
@@ -136,12 +142,23 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# STORAGES se baad mein "default" ko S3 backend se swap kar sakte hain,
-# baaki code change nahi karna padega (storage abstraction).
+# "default" = public-ish media (profile pictures, covers, note images).
+# "materials" = PRIVATE files: kisi URL se serve nahi hoti, sirf authorized view se.
+# Baad mein S3 par jaate waqt sirf "materials" ka BACKEND/OPTIONS badlenge.
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
+
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "materials": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": PRIVATE_MEDIA_ROOT},
+    },
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
+
+# Study material limits (MB mein, .env se badal sakte ho)
+MATERIAL_MAX_UPLOAD_BYTES = int(os.environ.get("MATERIAL_MAX_UPLOAD_MB", "25")) * 1024 * 1024
+MATERIAL_USER_QUOTA_BYTES = int(os.environ.get("MATERIAL_USER_QUOTA_MB", "500")) * 1024 * 1024
 
 # --- Email -------------------------------------------------------------------
 EMAIL_BACKEND = os.environ.get(
@@ -174,3 +191,5 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
 }
+# Spaced repetition tuning (sab keys optional). Galat key par app start hote hi error aayega.
+# REVISION_SCHEDULER = {"new_cards_per_day": 10, "mastery_interval_days": 30}

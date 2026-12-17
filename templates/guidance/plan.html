@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Suggested study plan{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'guidance:home' %}">AI Learning Assistant</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Study plan</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0"><i class="bi bi-calendar-week"></i> Suggested study plan</h1>
+  {% if plan.creatable_count %}
+    <form method="post" action="{% url 'guidance:plan_apply' %}">
+      {% csrf_token %}
+      <button class="btn btn-success" type="submit"><i class="bi bi-calendar-plus"></i> Add {{ plan.creatable_count }} suggested item{{ plan.creatable_count|pluralize }} to my planner</button>
+    </form>
+  {% endif %}
+</div>
+<p class="text-muted">
+  Next 7 days, fitted to your daily goal of <strong>{{ plan.capacity }} minutes</strong>
+  (<a href="{% url 'accounts:profile' %}">change it in your profile</a>). This is a suggestion: you stay in control.
+</p>
+
+{% if not plan.total_minutes and not plan.unscheduled %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-calendar-check"></i>
+    <p class="mt-2 mb-2"><strong>Nothing to schedule yet.</strong> The plan is built from tasks with due dates, flashcards due for review,
+      your weak areas, and the next topic in courses you have started.</p>
+    <a href="{% url 'planner:task_create' %}" class="btn btn-primary btn-sm">Add a task</a>
+    <a href="{% url 'guidance:home' %}" class="btn btn-outline-primary btn-sm">See guidance</a>
+  </div>
+{% else %}
+  <div class="row g-3">
+    {% for day in plan.days %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sv-card h-100">
+          <div class="d-flex justify-content-between">
+            <strong>{{ day.date|date:"l, d M" }}</strong>
+            <span class="small {% if day.over_capacity %}text-danger fw-semibold{% else %}text-muted{% endif %}">{{ day.used }}/{{ day.capacity }} min</span>
+          </div>
+          <div class="progress my-2" style="height: 6px;">
+            <div class="progress-bar {% if day.over_capacity %}bg-danger{% else %}bg-success{% endif %}" style="width: {% widthratio day.used day.capacity 100 %}%; max-width: 100%;"></div>
+          </div>
+          {% if day.over_capacity %}<div class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> More than your daily goal (deadlines or one big item).</div>{% endif %}
+          {% for item in day.items %}
+            <div class="border-top py-2">
+              <div class="d-flex justify-content-between gap-2">
+                <div>
+                  <span class="badge text-bg-{% if item.kind == 'task' %}primary{% elif item.kind == 'flashcards' %}info{% elif item.kind == 'weak' %}danger{% elif item.kind == 'revise' %}warning{% else %}success{% endif %}">{% if item.kind == "task" %}Task{% elif item.kind == "flashcards" %}Flashcards{% elif item.kind == "weak" %}Weak area{% elif item.kind == "revise" %}Revise{% else %}Next topic{% endif %}</span>
+                  {% if item.link %}<a href="{{ item.link }}" class="text-decoration-none ms-1">{{ item.title }}</a>{% else %}<span class="ms-1">{{ item.title }}</span>{% endif %}
+                </div>
+                <span class="small text-muted text-nowrap">{{ item.minutes }} min</span>
+              </div>
+              {% if item.reason %}<div class="small text-muted">{{ item.reason }}</div>{% endif %}
+            </div>
+          {% empty %}
+            <p class="small text-muted mb-0 mt-2">Free day.</p>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if plan.unscheduled %}
+    <div class="sv-card mt-3">
+      <h2 class="h6">Didn't fit this week</h2>
+      <p class="small text-muted">These need more time than your daily goal allows. Raise your goal or drop something.</p>
+      <ul class="small mb-0">{% for item in plan.unscheduled %}<li>{{ item.title }} ({{ item.minutes }} min)</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+{% endif %}
+
+<p class="small text-muted mt-3 mb-0">
+  How it is planned: flashcard blocks stay on their due day; tasks are placed before their deadline (overdue ones today);
+  weak areas come before revision, then the next topics, each in the first day with room.
+  "Add to my planner" creates tasks for the weak/revise/next-topic items only (never duplicates, never for tasks you already have).
+</p>
+{% endblock %}

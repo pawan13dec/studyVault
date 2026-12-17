@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ diagram.title }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'resources:diagram_list' %}">Diagrams &amp; Mind Maps</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ diagram.title|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+{% if diagram.is_archived %}
+  <div class="alert alert-secondary">This diagram is archived, so it's hidden from your main list.</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card">
+      <div class="d-flex align-items-start gap-3 mb-3">
+        <i class="bi {{ diagram.icon_class }} material-icon"></i>
+        <div>
+          <h1 class="h3 mb-1">{{ diagram.title }}</h1>
+          <span class="badge text-bg-light">{{ diagram.get_kind_display }}</span>
+          <span class="badge text-bg-light">{{ diagram.get_source_display }}</span>
+        </div>
+      </div>
+
+      {% if diagram.is_mermaid %}
+        <div id="mermaidView" class="mermaid-view"><span class="text-muted small">Rendering diagram...</span></div>
+        {# json_script code ko safely escape karta hai (</script> jaisi cheezein bhi). #}
+        {{ diagram.mermaid_code|json_script:"mermaidCode" }}
+        <details class="mt-3">
+          <summary class="small text-muted">Show Mermaid code</summary>
+          <pre class="material-text mt-2">{{ diagram.mermaid_code }}</pre>
+        </details>
+      {% else %}
+        <img src="{% url 'resources:diagram_image' diagram.pk %}" class="diagram-image" alt="{{ diagram.title }}">
+      {% endif %}
+
+      {% if diagram.description %}
+        <hr>
+        <h2 class="h6">Description</h2>
+        <p class="mb-0">{{ diagram.description|linebreaksbr }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Actions</h2>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'resources:diagram_download' diagram.pk %}" class="btn btn-primary btn-sm">
+          <i class="bi bi-download"></i> {% if diagram.is_mermaid %}Download .mmd{% else %}Download image{% endif %}
+        </a>
+        {% if diagram.is_mermaid %}
+          <button type="button" class="btn btn-outline-primary btn-sm d-none" id="downloadSvg"
+                  data-filename="{{ diagram.title|slugify|default:'diagram' }}.svg"><i class="bi bi-filetype-svg"></i> Download SVG</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="copyCode"><i class="bi bi-clipboard"></i> Copy code</button>
+        {% endif %}
+        <a href="{% url 'resources:diagram_update' diagram.pk %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        <form method="post" action="{% url 'resources:diagram_toggle' diagram.pk 'bookmark' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-primary btn-sm" type="submit">
+            <i class="bi {% if diagram.is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+            {% if diagram.is_bookmarked %}Remove bookmark{% else %}Bookmark{% endif %}
+          </button>
+        </form>
+        <form method="post" action="{% url 'resources:diagram_toggle' diagram.pk 'archive' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-secondary btn-sm" type="submit">
+            <i class="bi bi-archive"></i> {% if diagram.is_archived %}Unarchive{% else %}Archive{% endif %}
+          </button>
+        </form>
+        <a href="{% url 'resources:diagram_delete' diagram.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+      </div>
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-3">Details</h2>
+      <dl class="small mb-0">
+        {% if diagram.is_image %}
+          <dt>File</dt><dd>{{ diagram.original_name }}</dd>
+          <dt>Size</dt><dd>{{ diagram.file_size|filesizeformat }}</dd>
+        {% endif %}
+        {% if diagram.subject %}
+          <dt>Subject</dt>
+          <dd><a href="{% url 'learning:subject_detail' diagram.subject_id %}">{{ diagram.subject.name }}</a></dd>
+        {% endif %}
+        {% if diagram.course %}
+          <dt>Course</dt>
+          <dd><a href="{% url 'learning:course_detail' diagram.course_id %}">{{ diagram.course.title }}</a></dd>
+        {% endif %}
+        {% if diagram.topic %}<dt>Topic</dt><dd>{{ diagram.topic.title }}</dd>{% endif %}
+        {% if linked_notes %}
+          <dt>Linked notes</dt>
+          <dd>
+            {% for n in linked_notes %}
+              <div><a href="{% url 'resources:note_detail' n.pk %}">{{ n.title }}</a></div>
+            {% endfor %}
+          </dd>
+        {% endif %}
+        {% if diagram.tags.all %}
+          <dt>Tags</dt>
+          <dd>
+            {% for tag in diagram.tags.all %}
+              <a href="{% url 'resources:diagram_list' %}?tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+            {% endfor %}
+          </dd>
+        {% endif %}
+        <dt>Added</dt><dd class="mb-0">{{ diagram.created_at|date:"d M Y, H:i" }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if diagram.is_mermaid %}
+<script type="module" src="{% static 'js/diagram_mermaid.js' %}"></script>
+{% endif %}
+{% endblock %}

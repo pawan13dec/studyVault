@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Diagrams &amp; Mind Maps{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Diagrams &amp; Mind Maps</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Diagrams &amp; Mind Maps</h1>
+  <div class="d-flex gap-2">
+    <a href="{% url 'resources:diagram_upload' %}" class="btn btn-outline-primary"><i class="bi bi-upload"></i> Upload image</a>
+    <a href="{% url 'resources:diagram_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New Mermaid diagram</a>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.total }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'bookmarked' %}active{% endif %}" href="?view=bookmarked">Bookmarked <span class="badge text-bg-light">{{ counts.bookmarked }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'archived' %}active{% endif %}" href="?view=archived">Archived <span class="badge text-bg-light">{{ counts.archived }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-4">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search title, description or diagram code">
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="kind" class="form-select" aria-label="Filter by type">
+        <option value="">All types</option>
+        {% for value, label in kind_choices %}
+          <option value="{{ value }}" {% if value == selected_kind %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="source" class="form-select" aria-label="Filter by source">
+        <option value="">Any source</option>
+        {% for value, label in source_choices %}
+          <option value="{{ value }}" {% if value == selected_source %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="tag" class="form-select" aria-label="Filter by tag">
+        <option value="">All tags</option>
+        {% for t in filter_tags %}
+          <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == selected_tag %}selected{% endif %}>#{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="mt-2 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    <a class="btn btn-light btn-sm" href="?view={{ mode }}">Reset</a>
+  </div>
+</form>
+
+{% if diagrams %}
+  <div class="row g-3">
+    {% for diagram in diagrams %}
+      <div class="col-md-6 col-xl-4">
+        <div class="sv-card note-card h-100 d-flex flex-column">
+          {% if diagram.source == "image" %}
+            <img src="{% url 'resources:diagram_image' diagram.pk %}" class="diagram-thumb mb-3" loading="lazy" alt="">
+          {% else %}
+            <div class="diagram-placeholder mb-3"><i class="bi {{ diagram.icon_class }}"></i></div>
+          {% endif %}
+          <h2 class="h6 mb-1">
+            <a href="{% url 'resources:diagram_detail' diagram.pk %}" class="text-decoration-none stretched-link">{{ diagram.title }}</a>
+          </h2>
+          <div class="small text-muted mb-2">
+            <span class="badge text-bg-light">{{ diagram.get_kind_display }}</span>
+            <span class="badge text-bg-light">{{ diagram.get_source_display }}</span>
+            {% if diagram.subject %}<i class="bi bi-collection ms-1"></i> {{ diagram.subject.name }}{% endif %}
+          </div>
+          <div class="mt-auto d-flex justify-content-between align-items-end">
+            <div>
+              {% for tag in diagram.tags.all %}
+                <span class="badge rounded-pill text-bg-primary">#{{ tag.name }}</span>
+              {% endfor %}
+            </div>
+            <form method="post" action="{% url 'resources:diagram_toggle' diagram.pk 'bookmark' %}" class="position-relative" style="z-index: 2;">
+              {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="btn btn-light btn-sm {% if diagram.is_bookmarked %}text-primary{% endif %}" type="submit"
+                      aria-label="Toggle bookmark"><i class="bi {% if diagram.is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i></button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q or selected_kind or selected_source or selected_subject or selected_tag %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No diagrams match your filters.</p></div>
+{% elif mode == "archived" %}
+  <div class="sv-card empty-state"><i class="bi bi-archive"></i><p class="mt-2 mb-0">No archived diagrams.</p></div>
+{% elif mode == "bookmarked" %}
+  <div class="sv-card empty-state"><i class="bi bi-bookmark"></i><p class="mt-2 mb-0">No bookmarked diagrams.</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-diagram-3"></i>
+    <p class="mt-2 mb-2">No diagrams yet. Write a Mermaid diagram or upload an image.</p>
+    <a href="{% url 'resources:diagram_create' %}" class="btn btn-primary btn-sm">New Mermaid diagram</a>
+    <a href="{% url 'resources:diagram_upload' %}" class="btn btn-outline-primary btn-sm">Upload image</a>
+  </div>
+{% endif %}
+{% endblock %}

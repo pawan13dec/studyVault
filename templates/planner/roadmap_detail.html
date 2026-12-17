@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ roadmap.title }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:home' %}">Study Planner</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:roadmap_list' %}">Roadmaps</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ roadmap.title|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ roadmap.title }}</h1>
+    {% if roadmap.subject %}<div class="text-muted small"><i class="bi bi-collection"></i> <a href="{% url 'learning:subject_detail' roadmap.subject_id %}">{{ roadmap.subject.name }}</a></div>{% endif %}
+    {% if roadmap.description %}<p class="mt-2 mb-0">{{ roadmap.description|linebreaksbr }}</p>{% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'planner:roadmap_update' roadmap.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+    <a href="{% url 'planner:roadmap_delete' roadmap.pk %}" class="btn btn-outline-danger btn-sm">Delete</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Steps</h2>
+      {% if steps %}
+        <ul class="list-group list-group-flush">
+          {% for step in steps %}
+            <li class="list-group-item d-flex align-items-center gap-2 px-0">
+              <form method="post" action="{% url 'planner:step_toggle' step.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-link p-0 fs-5 {% if step.is_completed %}text-success{% else %}text-secondary{% endif %}"
+                        aria-label="{% if step.is_completed %}Mark step as not done{% else %}Mark step as done{% endif %}">
+                  <i class="bi {% if step.is_completed %}bi-check-circle-fill{% else %}bi-circle{% endif %}"></i>
+                </button>
+              </form>
+              <span class="text-muted small" style="width: 1.8rem;">{{ forloop.counter }}.</span>
+              <div class="flex-grow-1" style="min-width: 0;">
+                <span class="{% if step.is_completed %}topic-done{% endif %}">{{ step.title }}</span>
+                {% if step.target_date %}<span class="small text-muted ms-2"><i class="bi bi-calendar-event"></i> {{ step.target_date|date:"d M Y" }}</span>{% endif %}
+                {% if step.notes %}<div class="small text-muted">{{ step.notes|truncatechars:120 }}</div>{% endif %}
+              </div>
+
+              {% if step.task %}
+                <a href="{% url 'planner:task_update' step.task.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-light btn-sm" title="Open its task" aria-label="Open its task"><i class="bi bi-calendar-check text-success"></i></a>
+              {% else %}
+                <form method="post" action="{% url 'planner:step_to_task' step.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-light btn-sm" type="submit" title="Add to planner" aria-label="Add to planner"><i class="bi bi-calendar-plus"></i></button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'planner:step_move' step.pk %}">
+                {% csrf_token %}<input type="hidden" name="direction" value="up">
+                <button class="btn btn-light btn-sm" type="submit" aria-label="Move up" {% if forloop.first %}disabled{% endif %}><i class="bi bi-arrow-up"></i></button>
+              </form>
+              <form method="post" action="{% url 'planner:step_move' step.pk %}">
+                {% csrf_token %}<input type="hidden" name="direction" value="down">
+                <button class="btn btn-light btn-sm" type="submit" aria-label="Move down" {% if forloop.last %}disabled{% endif %}><i class="bi bi-arrow-down"></i></button>
+              </form>
+              <a href="{% url 'planner:step_update' step.pk %}" class="btn btn-light btn-sm" aria-label="Edit step"><i class="bi bi-pencil"></i></a>
+              <a href="{% url 'planner:step_delete' step.pk %}" class="btn btn-light btn-sm text-danger" aria-label="Delete step"><i class="bi bi-trash"></i></a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-signpost-split"></i><p class="mt-2 mb-0">No steps yet. Add some below.</p></div>
+      {% endif %}
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-2">Add steps</h2>
+      <form method="post" action="{% url 'planner:step_add' roadmap.pk %}">
+        {% csrf_token %}
+        {{ steps_form.steps_text }}
+        <div class="form-text mb-2">One step per line. Numbers or dashes at the start are removed.</div>
+        <button class="btn btn-primary btn-sm" type="submit">Add steps</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card">
+      <h2 class="h6">Progress</h2>
+      <div class="d-flex justify-content-between small"><span>{{ roadmap.done_step_count }} of {{ roadmap.step_count }} steps done</span><strong>{{ roadmap.progress_percent }}%</strong></div>
+      {% include "partials/progress_bar.html" with percent=roadmap.progress_percent %}
+      <p class="small text-muted mt-3 mb-0">Use the calendar-plus button on a step to add it to your planner as a task. Completing that task also completes the step.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Revise{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'revision:overview' %}">Flashcards &amp; Revision</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Revise</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Revise</h1>
+  <div class="small text-muted">Left today: <strong>{{ counts.due }}</strong> due · <strong>{{ counts.new_available }}</strong> new</div>
+</div>
+
+<form method="get" class="sv-card mb-3">
+  <div class="d-flex gap-2">
+    <select name="subject" class="form-select" aria-label="Limit to subject">
+      <option value="">All subjects</option>
+      {% for s in filter_subjects %}
+        <option value="{{ s.pk }}" {% if s.pk == subject_id %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-outline-primary" type="submit">Apply</button>
+  </div>
+</form>
+
+{% if card %}
+  <div class="sv-card">
+    <div class="small mb-2">
+      {% if card.is_new %}<span class="badge text-bg-secondary">New</span>{% else %}<span class="badge text-bg-{{ card.state_color }}">{{ card.state|capfirst }}</span>{% endif %}
+      {% if card.subject %}<span class="text-muted ms-1"><i class="bi bi-collection"></i> {{ card.subject.name }}</span>{% endif %}
+    </div>
+    <div class="practice-question mb-3">{{ card.front|linebreaksbr }}</div>
+
+    <button type="button" class="btn btn-primary d-none" id="revealBtn">Show answer <span class="small">(Space)</span></button>
+
+    <form method="post" action="{% url 'revision:rate' card.pk %}" id="answerBlock">
+      {% csrf_token %}
+      <input type="hidden" name="review_count" value="{{ card.review_count }}">
+      {% if subject_id %}<input type="hidden" name="subject" value="{{ subject_id }}">{% endif %}
+      <hr>
+      <div class="answer-text p-3 bg-light rounded mb-3">{{ card.back }}</div>
+      <p class="small text-muted mb-2">How well did you remember it?</p>
+      <div class="d-flex flex-wrap gap-2">
+        {% for option in previews %}
+          <button class="btn btn-{{ option.color }}" type="submit" name="rating" value="{{ option.rating }}">
+            {{ option.label }} <span class="small">· {{ option.days }} day{{ option.days|pluralize }}</span> <kbd>{{ forloop.counter }}</kbd>
+          </button>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+{% elif has_cards %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-emoji-smile"></i>
+    <p class="mt-2 mb-1">You're all caught up{% if subject_id %} for this subject{% endif %}. Nice work!</p>
+    {% if next_due %}<p class="small text-muted mb-2">Next review: {{ next_due|date:"l, d M" }}</p>{% endif %}
+    <a href="{% url 'revision:overview' %}" class="btn btn-primary btn-sm">Back to overview</a>
+  </div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-card-text"></i>
+    <p class="mt-2 mb-2">Create some flashcards first, then come back to revise.</p>
+    <a href="{% url 'revision:card_create' %}" class="btn btn-primary btn-sm">Create a card</a>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/flashcard_study.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Study Planner{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Study Planner</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+  <h1 class="h3 mb-0">Study Planner</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'planner:calendar' %}" class="btn btn-outline-secondary"><i class="bi bi-calendar3"></i> Calendar</a>
+    <a href="{% url 'planner:goal_list' %}" class="btn btn-outline-secondary"><i class="bi bi-bullseye"></i> Goals</a>
+    <a href="{% url 'planner:roadmap_list' %}" class="btn btn-outline-secondary"><i class="bi bi-signpost-split"></i> Roadmaps</a>
+    <a href="{% url 'planner:task_list' %}" class="btn btn-outline-secondary"><i class="bi bi-list-task"></i> All tasks</a>
+    <a href="{% url 'planner:task_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New task</a>
+  </div>
+</div>
+<p class="text-muted">{{ plan.today|date:"l, d F Y" }}</p>
+
+{% if reminders %}
+  <div class="alert alert-warning">
+    <div class="fw-semibold mb-1"><i class="bi bi-bell-fill"></i> {{ reminders|length }} reminder{{ reminders|length|pluralize }}</div>
+    {% for task in reminders %}
+      <div class="d-flex justify-content-between align-items-center py-1">
+        <a href="{% url 'planner:task_update' task.pk %}?next={{ request.get_full_path|urlencode }}" class="text-decoration-none">{{ task.title }}</a>
+        <span class="small d-flex align-items-center gap-2">
+          <span class="text-muted">{{ task.remind_at|timesince }} ago</span>
+          <form method="post" action="{% url 'planner:task_dismiss_reminder' task.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-sm btn-outline-secondary" type="submit">Dismiss</button>
+          </form>
+        </span>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">{% include "partials/stat_card.html" with label="Overdue" value=plan.overdue_count icon="bi-exclamation-triangle" tone="warning" %}</div>
+  <div class="col-6 col-lg-3">{% include "partials/stat_card.html" with label="Due today" value=plan.due_today_count icon="bi-calendar-event" tone="primary" %}</div>
+  <div class="col-6 col-lg-3">{% include "partials/stat_card.html" with label="Next 7 days" value=plan.upcoming_count icon="bi-calendar-week" tone="info" %}</div>
+  <div class="col-6 col-lg-3">{% include "partials/stat_card.html" with label="Done this week" value=plan.completed_this_week icon="bi-check2-circle" tone="success" %}</div>
+</div>
+
+<form method="post" action="{% url 'planner:task_quick_add' %}" class="sv-card mb-3">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="row g-2">
+    <div class="col-lg-6">{{ quick_form.title }}</div>
+    <div class="col-6 col-lg-2">{{ quick_form.priority }}</div>
+    <div class="col-6 col-lg-2">{{ quick_form.due_date }}</div>
+    <div class="col-12 col-lg-2 d-grid"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Add</button></div>
+  </div>
+</form>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    {% if plan.overdue %}
+      <div class="sv-card mb-3 border-danger">
+        <h2 class="h6 text-danger mb-2">Overdue ({{ plan.overdue_count }})</h2>
+        {% for task in plan.overdue %}{% include "planner/_task_row.html" %}{% endfor %}
+        {% if plan.overdue_count > plan.overdue|length %}
+          <a href="{% url 'planner:task_list' %}?view=overdue" class="small d-inline-block mt-2">View all {{ plan.overdue_count }} overdue tasks</a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-2">Today ({{ plan.due_today_count }})</h2>
+      {% for task in plan.due_today %}
+        {% include "planner/_task_row.html" %}
+      {% empty %}
+        <p class="small text-muted mb-0">Nothing due today. Add a task above or enjoy the break.</p>
+      {% endfor %}
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-2">Next 7 days ({{ plan.upcoming_count }})</h2>
+      {% for task in plan.upcoming %}
+        {% include "planner/_task_row.html" %}
+      {% empty %}
+        <p class="small text-muted mb-0">No tasks scheduled for the coming week.</p>
+      {% endfor %}
+      {% if plan.upcoming_count > plan.upcoming|length %}
+        <a href="{% url 'planner:task_list' %}" class="small d-inline-block mt-2">View all tasks</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Current goals</h2>
+        <a href="{% url 'planner:goal_create' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg"></i></a>
+      </div>
+      {% for goal in current_goals %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small">
+            <a href="{% url 'planner:goal_detail' goal.pk %}" class="text-decoration-none">{{ goal.title|truncatechars:30 }}</a>
+            <strong>{{ goal.progress_percent }}%</strong>
+          </div>
+          {% include "partials/progress_bar.html" with percent=goal.progress_percent %}
+          <div class="small text-muted">{{ goal.get_period_display }} · {{ goal.done_count }}/{{ goal.task_count }} tasks</div>
+        </div>
+      {% empty %}
+        <p class="small text-muted mb-0">No goals for today, this week or this month yet.</p>
+      {% endfor %}
+    </div>
+
+    {% if plan.unscheduled_count %}
+      <div class="sv-card">
+        <h2 class="h6 mb-1">Unscheduled</h2>
+        <p class="small text-muted mb-0">{{ plan.unscheduled_count }} open task{{ plan.unscheduled_count|pluralize }} without a due date.
+          <a href="{% url 'planner:task_list' %}">Review</a></p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'revision:overview' %}">Flashcards &amp; Revision</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ heading }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="sv-card" style="max-width: 760px;">
+  <h1 class="h5 mb-3">{{ heading }}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form.visible_fields %}
+      {% include "partials/field.html" with field=field %}
+    {% endfor %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+      {% if show_add_another %}
+        <button class="btn btn-outline-primary" type="submit" name="add_another" value="1">Save &amp; add another</button>
+      {% endif %}
+      <a class="btn btn-light" href="{% url 'revision:card_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Question{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'interview:question_list' %}">Interview Preparation</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ question.text|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card mb-3">
+      <div class="small mb-2">
+        <span class="badge text-bg-light">{{ question.get_category_display }}</span>
+        <span class="badge text-bg-{{ question.difficulty_color }}">{{ question.get_difficulty_display }}</span>
+        <span class="badge text-bg-{{ question.status_color }}">{{ question.get_status_display }}</span>
+        {% if question.is_saved %}<span class="badge text-bg-warning"><i class="bi bi-star-fill"></i> Saved</span>{% endif %}
+        {% if question.origin == "starter" %}<span class="badge text-bg-light">Starter pack</span>{% endif %}
+      </div>
+      <h1 class="h4">{{ question.text|linebreaksbr }}</h1>
+      {% if question.tags.all %}
+        <div class="mt-2">
+          {% for tag in question.tags.all %}
+            <a href="{% url 'interview:question_list' %}?tag={{ tag.pk }}" class="badge rounded-pill text-bg-primary text-decoration-none">#{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-2">Reference answer / explanation</h2>
+      {% if question.explanation %}
+        <div class="answer-text">{{ question.explanation }}</div>
+      {% else %}
+        <p class="text-muted small mb-0">No reference answer yet. <a href="{% url 'interview:question_update' question.pk %}">Add one</a>.</p>
+      {% endif %}
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-2">My answer</h2>
+      <form method="post" action="{% url 'interview:question_answer' question.pk %}">
+        {% csrf_token %}
+        {{ answer_form.my_answer }}
+        <div class="d-flex align-items-center gap-2 mt-2">
+          <button class="btn btn-primary btn-sm" type="submit">Save answer</button>
+          <span class="small text-muted">Leave empty and save to remove your answer.{% if answer %} Last updated {{ answer.updated_at|date:"d M Y, H:i" }}.{% endif %}</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Actions</h2>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{% url 'interview:practice' %}?question={{ question.pk }}" class="btn btn-success btn-sm"><i class="bi bi-play-fill"></i> Practice this</a>
+        <a href="{% url 'interview:question_update' question.pk %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        <form method="post" action="{% url 'interview:question_save' question.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-warning btn-sm" type="submit"><i class="bi {% if question.is_saved %}bi-star-fill{% else %}bi-star{% endif %}"></i> {% if question.is_saved %}Unsave{% else %}Save{% endif %}</button>
+        </form>
+        <a href="{% url 'interview:question_delete' question.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+      </div>
+      <form method="post" action="{% url 'interview:question_status' question.pk %}" class="d-flex gap-2">
+        {% csrf_token %}
+        <select name="status" class="form-select form-select-sm" aria-label="Status">
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if value == question.status %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline-primary btn-sm" type="submit">Set</button>
+      </form>
+    </div>
+
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Details</h2>
+      <dl class="small mb-0">
+        <dt>Practiced</dt><dd>{{ question.practice_count }} time{{ question.practice_count|pluralize }}{% if question.last_practiced_at %} · last {{ question.last_practiced_at|timesince }} ago{% endif %}</dd>
+        {% if question.subject %}<dt>Subject</dt><dd><a href="{% url 'learning:subject_detail' question.subject_id %}">{{ question.subject.name }}</a></dd>{% endif %}
+        {% if question.course %}<dt>Course</dt><dd><a href="{% url 'learning:course_detail' question.course_id %}">{{ question.course.title }}</a></dd>{% endif %}
+        {% if question.topic %}<dt>Topic</dt><dd>{{ question.topic.title }}</dd>{% endif %}
+        <dt>Added</dt><dd class="mb-0">{{ question.created_at|date:"d M Y" }}</dd>
+      </dl>
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-3">Practice history</h2>
+      {% for record in history %}
+        <div class="d-flex justify-content-between border-bottom py-1 small">
+          <span>{{ record.practiced_at|date:"d M Y, H:i" }}</span>
+          <span class="badge text-bg-{{ record.result_color }}">{{ record.get_result_display }}</span>
+        </div>
+      {% empty %}
+        <p class="small text-muted mb-0">Not practiced yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

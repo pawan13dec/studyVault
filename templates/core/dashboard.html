@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
@@ -7,48 +8,192 @@
   <p class="text-muted mb-0">Here's where your learning stands today.</p>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-4 col-xl">
+<div class="sv-card mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  {% if running_timer %}
+    <div>
+      <i class="bi bi-stopwatch text-success"></i> Studying{% if running_timer.subject %} <strong>{{ running_timer.subject.name }}</strong>{% endif %}
+      · <span class="fw-semibold" data-elapsed="{{ running_timer.elapsed_seconds }}">00:00:00</span>
+    </div>
+    <form method="post" action="{% url 'analytics:timer_stop' %}">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn btn-danger btn-sm" type="submit"><i class="bi bi-stop-fill"></i> Stop timer</button>
+    </form>
+  {% else %}
+    <div class="text-muted"><i class="bi bi-stopwatch"></i> Track your study time</div>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'analytics:timer_start' %}">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-success btn-sm" type="submit"><i class="bi bi-play-fill"></i> Start timer</button>
+      </form>
+      <a href="{% url 'analytics:session_create' %}" class="btn btn-outline-secondary btn-sm">Log time</a>
+      <a href="{% url 'analytics:overview' %}" class="btn btn-outline-primary btn-sm">My progress</a>
+    </div>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">
     {% include "partials/stat_card.html" with label="Subjects" value=stats.subjects icon="bi-collection" tone="primary" %}
   </div>
-  <div class="col-6 col-md-4 col-xl">
+  <div class="col-6 col-xl-3">
     {% include "partials/stat_card.html" with label="Courses" value=stats.courses icon="bi-journal-bookmark" tone="info" %}
   </div>
-  <div class="col-6 col-md-4 col-xl">
+  <div class="col-6 col-xl-3">
     {% include "partials/stat_card.html" with label="Topics" value=stats.topics icon="bi-list-check" tone="warning" %}
   </div>
-  <div class="col-6 col-md-4 col-xl">
+  <div class="col-6 col-xl-3">
     {% include "partials/stat_card.html" with label="Topics completed" value=stats.completed_topics icon="bi-check2-circle" tone="success" %}
-  </div>
-  <div class="col-6 col-md-4 col-xl">
-    {% include "partials/stat_card.html" with label="Notes" value=stats.notes icon="bi-journal-text" tone="primary" %}
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-4">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">
+    {% include "partials/stat_card.html" with label="Study hours" value=stats.study_hours icon="bi-clock-history" tone="primary" %}
+  </div>
+  <div class="col-6 col-xl-3">
+    {% include "partials/stat_card.html" with label="Studied this week" value=stats.study_week_label icon="bi-calendar-week" tone="info" %}
+  </div>
+  <div class="col-6 col-xl-3">
+    {% include "partials/stat_card.html" with label="Day streak" value=stats.streak_days icon="bi-fire" tone="warning" %}
+  </div>
+  <div class="col-6 col-xl-3">
+    {% include "partials/stat_card.html" with label="Tasks completed" value=stats.tasks_completed icon="bi-check2-square" tone="success" %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    {% include "partials/stat_card.html" with label="Notes" value=stats.notes icon="bi-journal-text" tone="primary" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    {% include "partials/stat_card.html" with label="Materials" value=stats.materials icon="bi-folder2-open" tone="info" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    {% include "partials/stat_card.html" with label="Diagrams" value=stats.diagrams icon="bi-diagram-3" tone="warning" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    {% include "partials/stat_card.html" with label="Quizzes taken" value=stats.quizzes_attempted icon="bi-patch-question" tone="success" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    {% include "partials/stat_card.html" with label="Avg quiz score" value=stats.avg_quiz_score icon="bi-bullseye" tone="primary" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    {% include "partials/stat_card.html" with label="Interview mastered" value=stats.interview_progress icon="bi-briefcase" tone="success" %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
     <div class="sv-card h-100">
-      <h2 class="h6 mb-3">Recently added subjects</h2>
-      {% if recent_subjects %}
-        <ul class="list-group list-group-flush">
-          {% for subject in recent_subjects %}
-            <li class="list-group-item d-flex justify-content-between px-0">
-              <a href="{% url 'learning:subject_detail' subject.pk %}" class="text-decoration-none">{{ subject.name }}</a>
-              <span class="text-muted small">{{ subject.course_count }} course{{ subject.course_count|pluralize }}</span>
-            </li>
-          {% endfor %}
-        </ul>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Study plan</h2>
+        <a href="{% url 'planner:home' %}" class="small">Open planner</a>
+      </div>
+
+      {% if reminders %}
+        <div class="alert alert-warning py-2 small">
+          <i class="bi bi-bell-fill"></i> {{ reminders|length }} reminder{{ reminders|length|pluralize }}:
+          {% for task in reminders %}<strong>{{ task.title|truncatechars:40 }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}.
+          <a href="{% url 'planner:home' %}" class="alert-link">Review</a>
+        </div>
+      {% endif %}
+
+      {% if plan.overdue or plan.due_today or plan.upcoming %}
+        {% if plan.overdue %}
+          <div class="small fw-semibold text-danger mb-1">Overdue ({{ plan.overdue_count }})</div>
+          <ul class="list-unstyled mb-3">
+            {% for task in plan.overdue %}
+              <li class="d-flex justify-content-between small py-1">
+                <a href="{% url 'planner:task_update' task.pk %}?next={{ request.get_full_path|urlencode }}" class="text-decoration-none">{{ task.title|truncatechars:60 }}</a>
+                <span class="text-danger">{{ task.due_date|date:"d M" }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% if plan.due_today %}
+          <div class="small fw-semibold text-primary mb-1">Due today ({{ plan.due_today_count }})</div>
+          <ul class="list-unstyled mb-3">
+            {% for task in plan.due_today %}
+              <li class="d-flex justify-content-between small py-1">
+                <a href="{% url 'planner:task_update' task.pk %}?next={{ request.get_full_path|urlencode }}" class="text-decoration-none">{{ task.title|truncatechars:60 }}</a>
+                <span class="badge text-bg-{{ task.priority_color }}">{{ task.get_priority_display }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% if plan.upcoming %}
+          <div class="small fw-semibold text-muted mb-1">Next 7 days ({{ plan.upcoming_count }})</div>
+          <ul class="list-unstyled mb-0">
+            {% for task in plan.upcoming %}
+              <li class="d-flex justify-content-between small py-1">
+                <a href="{% url 'planner:task_update' task.pk %}?next={{ request.get_full_path|urlencode }}" class="text-decoration-none">{{ task.title|truncatechars:60 }}</a>
+                <span class="text-muted">{{ task.due_date|date:"d M" }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
       {% else %}
         <div class="empty-state">
-          <i class="bi bi-collection"></i>
-          <p class="mt-2 mb-2">No subjects yet. Create your first one to get started.</p>
-          <a href="{% url 'learning:subject_create' %}" class="btn btn-primary btn-sm">Create subject</a>
+          <i class="bi bi-calendar-check"></i>
+          <p class="mt-2 mb-2">Nothing due soon. Plan your next study session.</p>
+          <a href="{% url 'planner:task_create' %}" class="btn btn-primary btn-sm">Add a task</a>
         </div>
       {% endif %}
     </div>
   </div>
 
   <div class="col-lg-4">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Current goals</h2>
+        <a href="{% url 'planner:goal_list' %}" class="small">All goals</a>
+      </div>
+      {% for goal in current_goals %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small">
+            <a href="{% url 'planner:goal_detail' goal.pk %}" class="text-decoration-none">{{ goal.title|truncatechars:34 }}</a>
+            <strong>{{ goal.progress_percent }}%</strong>
+          </div>
+          {% include "partials/progress_bar.html" with percent=goal.progress_percent %}
+          <div class="small text-muted">{{ goal.get_period_display }} · {{ goal.done_count }}/{{ goal.task_count }} tasks</div>
+        </div>
+      {% empty %}
+        <div class="empty-state">
+          <i class="bi bi-bullseye"></i>
+          <p class="mt-2 mb-2">No goals for this period.</p>
+          <a href="{% url 'planner:goal_create' %}" class="btn btn-primary btn-sm">Set a goal</a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6 col-xl-3">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Today's revision</h2>
+        <a href="{% url 'revision:overview' %}" class="small">Open</a>
+      </div>
+      {% if revision.total %}
+        <div class="stat-value">{{ revision.queue_total }}</div>
+        <div class="small text-muted mb-3">{{ revision.due }} due · {{ revision.new_available }} new · {{ revision.reviewed_today }} done today</div>
+        {% if revision.queue_total %}
+          <a href="{% url 'revision:study' %}" class="btn btn-success btn-sm"><i class="bi bi-play-fill"></i> Start revision</a>
+        {% else %}
+          <p class="small text-muted mb-0">All caught up for today. 🎉</p>
+        {% endif %}
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-card-text"></i>
+          <p class="mt-2 mb-2">No flashcards yet.</p>
+          <a href="{% url 'revision:card_create' %}" class="btn btn-primary btn-sm">Create a card</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-6 col-xl-3">
     <div class="sv-card h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h6 mb-0">Recent notes</h2>
@@ -71,11 +216,34 @@
           <p class="mt-2 mb-2">No notes yet.</p>
           <a href="{% url 'resources:note_create' %}" class="btn btn-primary btn-sm">Write a note</a>
         </div>
+        {% include "partials/guidance_widget.html" %}
       {% endif %}
     </div>
   </div>
 
-  <div class="col-lg-4">
+  <div class="col-md-6 col-xl-3">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Recently added subjects</h2>
+      {% if recent_subjects %}
+        <ul class="list-group list-group-flush">
+          {% for subject in recent_subjects %}
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <a href="{% url 'learning:subject_detail' subject.pk %}" class="text-decoration-none">{{ subject.name }}</a>
+              <span class="text-muted small">{{ subject.course_count }} course{{ subject.course_count|pluralize }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-collection"></i>
+          <p class="mt-2 mb-2">No subjects yet.</p>
+          <a href="{% url 'learning:subject_create' %}" class="btn btn-primary btn-sm">Create subject</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-6 col-xl-3">
     <div class="sv-card h-100">
       <h2 class="h6 mb-3">Topic completion</h2>
       {% if stats.topics %}
@@ -92,4 +260,8 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/study_timer.js' %}"></script>
 {% endblock %}

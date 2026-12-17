@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Quiz analytics{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'assessments:quiz_list' %}">Quiz Center</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Analytics</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Quiz analytics</h1>
+
+{% if not overall.attempts %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-graph-up"></i>
+    <p class="mt-2 mb-2">Complete a quiz to see your analytics here.</p>
+    <a href="{% url 'assessments:quiz_list' %}" class="btn btn-primary btn-sm">Go to Quiz Center</a>
+  </div>
+{% else %}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Attempts</div><div class="stat-value">{{ overall.attempts }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Average score</div><div class="stat-value">{{ overall.average|floatformat:0 }}%</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Best score</div><div class="stat-value">{{ overall.best|floatformat:0 }}%</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Pass rate</div><div class="stat-value">{{ overall.pass_rate }}%</div></div></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">Subject-wise average score</h2>
+        {% for row in subjects %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small"><span>{{ row.name }} <span class="text-muted">({{ row.attempts }} attempt{{ row.attempts|pluralize }})</span></span><strong>{{ row.average }}%</strong></div>
+            {% include "partials/progress_bar.html" with percent=row.average %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">Topic-wise average score</h2>
+        {% for row in topics %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small"><span>{{ row.topic }}{% if row.subject %} <span class="text-muted">· {{ row.subject }}</span>{% endif %} <span class="text-muted">({{ row.attempts }})</span></span><strong>{{ row.average }}%</strong></div>
+            {% include "partials/progress_bar.html" with percent=row.average %}
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">Link a quiz to a topic to see topic-wise scores.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-1">Weak topics</h2>
+        <p class="small text-muted">Simple rule: average below {{ weak_threshold }}% with at least {{ weak_min_attempts }} attempts. Smarter, ML-based detection comes in Phase 10.</p>
+        {% for row in weak_topics %}
+          <div class="d-flex justify-content-between border-bottom py-2 small">
+            <span>{{ row.topic }}{% if row.subject %} <span class="text-muted">· {{ row.subject }}</span>{% endif %}</span>
+            <span class="text-danger fw-semibold">{{ row.average }}%</span>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">No weak topics found. Keep going!</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-1">Recent trend</h2>
+        {% if improvement is not None %}
+          <p class="small mb-2">Your last 3 attempts average
+            <strong class="{% if improvement >= 0 %}text-success{% else %}text-danger{% endif %}">{% if improvement >= 0 %}+{% endif %}{{ improvement }} points</strong>
+            compared to the 3 before.</p>
+        {% else %}
+          <p class="small text-muted mb-2">Improvement trend appears after 6 completed attempts.</p>
+        {% endif %}
+        {% for row in trend %}
+          <div class="d-flex justify-content-between border-bottom py-2 small">
+            <a href="{% url 'assessments:attempt_result' row.attempt.pk %}" class="text-decoration-none">{{ row.title|truncatechars:34 }}</a>
+            <span>{{ row.score }}%
+              {% if row.delta is not None %}<span class="{% if row.delta >= 0 %}text-success{% else %}text-danger{% endif %}">({% if row.delta >= 0 %}+{% endif %}{{ row.delta }})</span>{% endif %}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

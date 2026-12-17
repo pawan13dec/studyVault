@@ -1,5 +1,5 @@
 from pathlib import Path
-
+from .models import Diagram, Note, NoteImage, Tag
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -131,6 +131,9 @@ class NoteDetailView(OwnerQuerysetMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["revision_choices"] = Note.RevisionStatus.choices
+        context["linked_diagrams"] = Diagram.objects.filter(
+            owner=self.request.user, notes=self.object, is_archived=False
+        )
         return context
 
 

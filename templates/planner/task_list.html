@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'planner:home' %}">Study Planner</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Tasks</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Tasks</h1>
+  <a href="{% url 'planner:task_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New task</a>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if mode == 'open' %}active{% endif %}" href="?view=open">Open <span class="badge text-bg-light">{{ counts.open }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'overdue' %}active{% endif %}" href="?view=overdue">Overdue <span class="badge text-bg-light">{{ counts.overdue }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'today' %}active{% endif %}" href="?view=today">Today <span class="badge text-bg-light">{{ counts.today }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'done' %}active{% endif %}" href="?view=done">Done <span class="badge text-bg-light">{{ counts.done }}</span></a></li>
+  <li class="nav-item"><a class="nav-link {% if mode == 'all' %}active{% endif %}" href="?view=all">All <span class="badge text-bg-light">{{ counts.total }}</span></a></li>
+</ul>
+
+<form method="get" class="sv-card mb-3">
+  <input type="hidden" name="view" value="{{ mode }}">
+  <div class="row g-2">
+    <div class="col-lg-4"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search tasks"></div>
+    <div class="col-6 col-lg-2">
+      <select name="priority" class="form-select" aria-label="Filter by priority">
+        <option value="">Any priority</option>
+        {% for value, label in priority_choices %}
+          <option value="{{ value }}" {% if value|stringformat:"s" == selected_priority %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="subject" class="form-select" aria-label="Filter by subject">
+        <option value="">All subjects</option>
+        {% for s in filter_subjects %}
+          <option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == selected_subject %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2">
+      <select name="goal" class="form-select" aria-label="Filter by goal">
+        <option value="">All goals</option>
+        {% for g in filter_goals %}
+          <option value="{{ g.pk }}" {% if g.pk|stringformat:"s" == selected_goal %}selected{% endif %}>{{ g.title|truncatechars:24 }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-lg-2"><input type="date" name="due" value="{{ selected_due }}" class="form-control" aria-label="Due date"></div>
+  </div>
+  <div class="mt-2 d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    <a class="btn btn-light btn-sm" href="?view={{ mode }}">Reset</a>
+  </div>
+</form>
+
+{% if tasks %}
+  <div class="sv-card py-1">
+    {% for task in tasks %}{% include "planner/_task_row.html" %}{% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% elif q or selected_priority or selected_subject or selected_goal or selected_due %}
+  <div class="sv-card empty-state"><i class="bi bi-search"></i><p class="mt-2 mb-0">No tasks match your filters.</p></div>
+{% elif mode == "done" %}
+  <div class="sv-card empty-state"><i class="bi bi-check2-circle"></i><p class="mt-2 mb-0">No completed tasks yet.</p></div>
+{% elif mode != "open" and mode != "all" %}
+  <div class="sv-card empty-state"><i class="bi bi-emoji-smile"></i><p class="mt-2 mb-0">Nothing here. You're on top of things!</p></div>
+{% else %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-list-task"></i>
+    <p class="mt-2 mb-2">No tasks yet. Add your first study task.</p>
+    <a href="{% url 'planner:task_create' %}" class="btn btn-primary btn-sm">New task</a>
+  </div>
+{% endif %}
+{% endblock %}

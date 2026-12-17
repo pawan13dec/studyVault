@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Interview readiness{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'interview:question_list' %}">Interview Preparation</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Readiness</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Interview readiness</h1>
+  <a href="{% url 'interview:practice' %}" class="btn btn-success"><i class="bi bi-play-fill"></i> Practice now</a>
+</div>
+
+{% if not overall.total %}
+  <div class="sv-card empty-state">
+    <i class="bi bi-speedometer2"></i>
+    <p class="mt-2 mb-2">Add questions to see your readiness.</p>
+    <a href="{% url 'interview:question_list' %}" class="btn btn-primary btn-sm">Go to question bank</a>
+  </div>
+{% else %}
+  <div class="sv-card mb-3">
+    <div class="d-flex justify-content-between mb-1">
+      <span>Overall readiness <span class="small text-muted">(mastered ÷ total)</span></span><strong>{{ overall.readiness }}%</strong>
+    </div>
+    {% include "partials/progress_bar.html" with percent=overall.readiness %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Total questions</div><div class="stat-value">{{ overall.total }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Practiced</div><div class="stat-value">{{ overall.practiced }}</div><div class="small text-muted">{{ overall.practiced_percent }}% of bank</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Mastered</div><div class="stat-value text-success">{{ overall.mastered }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="sv-card text-center h-100"><div class="stat-label">Needs revision</div><div class="stat-value text-warning">{{ overall.needs_revision }}</div></div></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="sv-card h-100">
+        <h2 class="h6 mb-3">Readiness by category</h2>
+        {% for row in categories %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small">
+              <a href="{% url 'interview:question_list' %}?category={{ row.category }}" class="text-decoration-none">{{ row.label }}</a>
+              <span><span class="text-muted">{{ row.mastered }}/{{ row.total }} mastered{% if row.needs_revision %} · {{ row.needs_revision }} to revise{% endif %}</span> <strong>{{ row.readiness }}%</strong></span>
+            </div>
+            {% include "partials/progress_bar.html" with percent=row.readiness %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="sv-card mb-3">
+        <h2 class="h6 mb-3">Focus areas</h2>
+        {% for row in focus %}
+          <div class="d-flex justify-content-between border-bottom py-2 small">
+            <a href="{% url 'interview:practice' %}?category={{ row.category }}" class="text-decoration-none">{{ row.label }}</a>
+            <span class="text-muted">{{ row.readiness }}% ready{% if row.needs_revision %} · {{ row.needs_revision }} to revise{% endif %}</span>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">Everything is mastered. Great job!</p>
+        {% endfor %}
+      </div>
+
+      <div class="sv-card">
+        <h2 class="h6 mb-3">Last 7 days</h2>
+        {% for day in activity %}
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small"><span>{{ day.date|date:"D, d M" }}</span><strong>{{ day.count }}</strong></div>
+            {% include "partials/progress_bar.html" with percent=day.width %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

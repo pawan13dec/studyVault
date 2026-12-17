@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}My Progress{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">My Progress</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">My Progress</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'analytics:session_list' %}" class="btn btn-outline-secondary"><i class="bi bi-stopwatch"></i> Study sessions</a>
+    <a href="{% url 'analytics:session_create' %}" class="btn btn-outline-primary"><i class="bi bi-plus-lg"></i> Log time</a>
+    <div class="dropdown">
+      <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" type="button"><i class="bi bi-download"></i> Export</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{% url 'analytics:export_xlsx' %}">Everything (Excel)</a></li>
+        <li><hr class="dropdown-divider"></li>
+        {% for slug, title in reports %}
+          <li><a class="dropdown-item" href="{% url 'analytics:export_csv' slug %}">{{ title }} (CSV)</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% if data.running %}
+  <div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-stopwatch"></i> Timer running · <strong data-elapsed="{{ data.running.elapsed_seconds }}">00:00:00</strong></span>
+    <form method="post" action="{% url 'analytics:timer_stop' %}">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn btn-danger btn-sm" type="submit"><i class="bi bi-stop-fill"></i> Stop &amp; save</button>
+    </form>
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2">{% include "partials/stat_card.html" with label="Studied today" value=data.study.today_label icon="bi-sun" tone="primary" %}</div>
+  <div class="col-6 col-lg-2">{% include "partials/stat_card.html" with label="This week" value=data.study.week_label icon="bi-calendar-week" tone="info" %}</div>
+  <div class="col-6 col-lg-2">{% include "partials/stat_card.html" with label="Total hours" value=data.study.all_time_hours icon="bi-clock-history" tone="success" %}</div>
+  <div class="col-6 col-lg-2">{% include "partials/stat_card.html" with label="Day streak" value=data.streak.current icon="bi-fire" tone="warning" %}</div>
+  <div class="col-6 col-lg-2">{% include "partials/stat_card.html" with label="Best streak" value=data.streak.longest icon="bi-trophy" tone="warning" %}</div>
+  <div class="col-6 col-lg-2">{% include "partials/stat_card.html" with label="Tasks done" value=data.tasks.done icon="bi-check2-square" tone="success" %}</div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Study time, last 14 days <span class="text-muted small">(minutes)</span></h2>
+      {% if data.charts.daily.has_data %}
+        <div class="chart-box"><canvas data-chart="daily" aria-label="Daily study time chart"></canvas></div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-bar-chart"></i><p class="mt-2 mb-2">No study time logged in the last 14 days.</p>
+          <a href="{% url 'analytics:session_list' %}" class="btn btn-primary btn-sm">Start the timer</a></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">By subject, last 30 days</h2>
+      {% if data.charts.subjects.has_data %}
+        <div class="chart-box"><canvas data-chart="subjects" aria-label="Study time by subject chart"></canvas></div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-pie-chart"></i><p class="mt-2 mb-0">Log study time with a subject to see this.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Weekly study hours <span class="text-muted small">(last 8 weeks)</span></h2>
+      {% if data.charts.weekly.has_data %}
+        <div class="chart-box"><canvas data-chart="weekly" aria-label="Weekly study hours chart"></canvas></div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-graph-up"></i><p class="mt-2 mb-0">Not enough study time yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Monthly study hours <span class="text-muted small">(last 6 months)</span></h2>
+      {% if data.charts.monthly.has_data %}
+        <div class="chart-box"><canvas data-chart="monthly" aria-label="Monthly study hours chart"></canvas></div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-bar-chart"></i><p class="mt-2 mb-0">Not enough study time yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<h2 class="h5 mb-3">Learning progress</h2>
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Subject-wise progress</h2>
+      {% if data.subjects %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Subject</th><th style="min-width: 150px;">Topics</th><th>Avg quiz</th><th>Study time</th></tr></thead>
+            <tbody>
+              {% for row in data.subjects %}
+                <tr>
+                  <td><a href="{% url 'learning:subject_detail' row.id %}" class="text-decoration-none">{{ row.name }}</a></td>
+                  <td>
+                    <div class="small d-flex justify-content-between"><span>{{ row.topics_done }}/{{ row.topics_total }}</span><strong>{{ row.percent }}%</strong></div>
+                    {% include "partials/progress_bar.html" with percent=row.percent %}
+                  </td>
+                  <td>{% if row.quiz_average is not None %}{{ row.quiz_average }}%{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                  <td class="text-nowrap">{{ row.minutes_label }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-collection"></i><p class="mt-2 mb-0">Create subjects, courses and topics to track progress.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-1">Course completion</h2>
+      <p class="small text-muted">{{ data.topics.completed }} of {{ data.topics.total }} topics completed overall ({{ data.topics.percent }}%).</p>
+      {% for row in data.courses.rows %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small">
+            <a href="{% url 'learning:course_detail' row.id %}" class="text-decoration-none">{{ row.title }} <span class="text-muted">· {{ row.subject }}</span></a>
+            <strong>{{ row.percent }}%</strong>
+          </div>
+          {% include "partials/progress_bar.html" with percent=row.percent %}
+        </div>
+      {% empty %}
+        <div class="empty-state"><i class="bi bi-journal-bookmark"></i><p class="mt-2 mb-0">No courses yet.</p></div>
+      {% endfor %}
+      {% if data.courses.total > data.courses.limit %}
+        <a href="{% url 'learning:course_list' %}" class="small">Showing {{ data.courses.limit }} of {{ data.courses.total }} courses. View all</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Quiz performance</h2>
+        <a href="{% url 'assessments:quiz_analytics' %}" class="small">Quiz analytics</a>
+      </div>
+      {% if data.charts.quiz.has_data %}
+        <div class="chart-box mb-3" style="height: 220px;"><canvas data-chart="quiz" aria-label="Quiz score and accuracy chart"></canvas></div>
+        <div class="row text-center small">
+          <div class="col-3"><div class="text-muted">Attempts</div><strong>{{ data.quiz.attempts }}</strong></div>
+          <div class="col-3"><div class="text-muted">Avg score</div><strong>{{ data.quiz.average|default_if_none:"—" }}%</strong></div>
+          <div class="col-3"><div class="text-muted">Accuracy</div><strong>{% if data.quiz.accuracy is not None %}{{ data.quiz.accuracy }}%{% else %}—{% endif %}</strong></div>
+          <div class="col-3"><div class="text-muted">Pass rate</div><strong>{{ data.quiz.pass_rate|default_if_none:"—" }}%</strong></div>
+        </div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-patch-question"></i><p class="mt-2 mb-2">Complete a quiz to see your score trend.</p>
+          <a href="{% url 'assessments:quiz_list' %}" class="btn btn-primary btn-sm">Quiz Center</a></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Revision performance</h2>
+        <a href="{% url 'revision:overview' %}" class="small">Flashcards</a>
+      </div>
+      {% if data.revision.total %}
+        <div class="row align-items-center">
+          <div class="col-6">
+            {% if data.charts.flashcards.has_data %}
+              <div class="chart-box" style="height: 190px;"><canvas data-chart="flashcards" aria-label="Flashcard status chart"></canvas></div>
+            {% endif %}
+          </div>
+          <div class="col-6 small">
+            <div class="mb-2"><span class="text-muted">Mastery</span> <strong>{{ data.revision.mastery_percent }}%</strong></div>
+            <div class="mb-2"><span class="text-muted">Recall rate (30 days)</span> <strong>{% if data.revision.recall_rate is not None %}{{ data.revision.recall_rate }}%{% else %}—{% endif %}</strong></div>
+            <div class="mb-2"><span class="text-muted">Due today</span> <strong>{{ data.revision.due }}</strong></div>
+            <div><span class="text-muted">Reviewed today</span> <strong>{{ data.revision.reviewed_today }}</strong></div>
+          </div>
+        </div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-card-text"></i><p class="mt-2 mb-0">Create flashcards to track revision.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Interview readiness</h2>
+        <a href="{% url 'interview:readiness' %}" class="small">Details</a>
+      </div>
+      {% if data.interview.overall.total %}
+        <div class="d-flex justify-content-between small mb-1"><span>{{ data.interview.overall.mastered }} of {{ data.interview.overall.total }} questions mastered</span><strong>{{ data.interview.overall.readiness }}%</strong></div>
+        {% include "partials/progress_bar.html" with percent=data.interview.overall.readiness %}
+        <div class="mt-3">
+          {% for row in data.interview.categories %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between small"><span>{{ row.label }}</span><strong>{{ row.readiness }}%</strong></div>
+              {% include "partials/progress_bar.html" with percent=row.readiness %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-briefcase"></i><p class="mt-2 mb-0">Add interview questions to see readiness.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sv-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Goals &amp; tasks</h2>
+        <a href="{% url 'planner:home' %}" class="small">Planner</a>
+      </div>
+      <div class="mb-3">
+        <div class="small text-muted">Goal completion</div>
+        {% if data.goals.with_tasks %}
+          <div class="d-flex justify-content-between small"><span>{{ data.goals.achieved }} of {{ data.goals.with_tasks }} goals achieved</span><strong>{{ data.goals.average_progress }}% avg progress</strong></div>
+          {% include "partials/progress_bar.html" with percent=data.goals.average_progress %}
+        {% else %}
+          <p class="small text-muted mb-0">Create goals and link tasks to track completion.</p>
+        {% endif %}
+      </div>
+      <div class="row text-center small">
+        <div class="col-4"><div class="text-muted">Done</div><strong class="text-success">{{ data.tasks.done }}</strong></div>
+        <div class="col-4"><div class="text-muted">Done this week</div><strong>{{ data.tasks.done_week }}</strong></div>
+        <div class="col-4"><div class="text-muted">Overdue</div><strong class="{% if data.tasks.overdue %}text-danger{% endif %}">{{ data.tasks.overdue }}</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="small text-muted">
+  A <strong>learning day</strong> is any day you logged study time, submitted a quiz, reviewed flashcards, practiced an interview
+  question, or completed a task or topic. Your streak stays alive until the day ends.
+</p>
+
+{{ data.charts|json_script:"chartData" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
+<script src="{% static 'js/analytics_charts.js' %}"></script>
+<script src="{% static 'js/study_timer.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'resources:diagram_list' %}">Diagrams &amp; Mind Maps</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ heading }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="sv-card">
+  <h1 class="h5 mb-3">{{ heading }}</h1>
+  <form method="post" novalidate {% if form.is_multipart %}enctype="multipart/form-data"{% endif %}>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {% for field in form.visible_fields %}
+      {% if field.name == "mermaid_code" %}
+        <div class="mb-3" id="mermaidEditor">
+          <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+            <div>
+              <label for="mermaidTemplate" class="form-label mb-1">Start from a template</label>
+              <select id="mermaidTemplate" class="form-select form-select-sm">
+                <option value="flowchart">Flowchart</option>
+                <option value="mindmap">Mind map</option>
+                <option value="architecture">Architecture</option>
+                <option value="sequence">Sequence diagram</option>
+                <option value="er">ER diagram</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="insertTemplate">Insert template</button>
+            <a href="https://mermaid.js.org/intro/" target="_blank" rel="noopener noreferrer" class="small ms-auto">Mermaid syntax guide</a>
+          </div>
+          <div class="row g-3">
+            <div class="col-lg-6">
+              <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-lg-6">
+              <div class="form-label">Live preview</div>
+              <div id="mermaidPreview" class="mermaid-preview" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        {% include "partials/field.html" with field=field %}
+      {% endif %}
+    {% endfor %}
+
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+      {% if object %}
+        <a class="btn btn-light" href="{% url 'resources:diagram_detail' object.pk %}">Cancel</a>
+      {% else %}
+        <a class="btn btn-light" href="{% url 'resources:diagram_list' %}">Cancel</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if use_mermaid_editor %}
+<script type="module" src="{% static 'js/diagram_mermaid.js' %}"></script>
+{% endif %}
+{% endblock %}

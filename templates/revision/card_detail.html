@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Flashcard{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'revision:overview' %}">Flashcards &amp; Revision</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'revision:card_list' %}">All cards</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ card.front|truncatechars:40 }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card mb-3">
+      <div class="small mb-2">
+        {% if card.is_suspended %}<span class="badge text-bg-dark">Suspended</span>{% else %}<span class="badge text-bg-{{ card.state_color }}">{{ card.state|capfirst }}</span>{% endif %}
+        {% for tag in card.tags.all %}<span class="badge rounded-pill text-bg-primary">#{{ tag.name }}</span>{% endfor %}
+      </div>
+      <h2 class="h6 text-muted">Question</h2>
+      <div class="practice-question mb-3">{{ card.front|linebreaksbr }}</div>
+      <h2 class="h6 text-muted">Answer</h2>
+      <div class="answer-text">{{ card.back }}</div>
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-3">Review history</h2>
+      {% for record in history %}
+        <div class="d-flex justify-content-between border-bottom py-2 small">
+          <span>{{ record.reviewed_at|date:"d M Y, H:i" }}</span>
+          <span><span class="badge text-bg-{{ record.rating_color }}">{{ record.get_rating_display }}</span>
+            <span class="text-muted ms-2">next in {{ record.interval_after }} day{{ record.interval_after|pluralize }} ({{ record.due_after|date:"d M" }})</span></span>
+        </div>
+      {% empty %}
+        <p class="small text-muted mb-0">Not reviewed yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="sv-card mb-3">
+      <h2 class="h6 mb-3">Actions</h2>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'revision:study' %}?card={{ card.pk }}" class="btn btn-success btn-sm"><i class="bi bi-play-fill"></i> Study this card</a>
+        <a href="{% url 'revision:card_update' card.pk %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        <form method="post" action="{% url 'revision:card_suspend' card.pk %}">
+          {% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi {% if card.is_suspended %}bi-play-circle{% else %}bi-pause-circle{% endif %}"></i> {% if card.is_suspended %}Resume{% else %}Suspend{% endif %}</button>
+        </form>
+        <a href="{% url 'revision:card_delete' card.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+      </div>
+    </div>
+
+    <div class="sv-card">
+      <h2 class="h6 mb-3">Schedule</h2>
+      <dl class="small mb-0">
+        <dt>Next review</dt>
+        <dd>{% if card.is_new %}Not studied yet{% else %}{{ card.due_date|date:"d M Y" }}{% if card.due_in_days < 0 %} (overdue){% elif card.due_in_days == 0 %} (today){% endif %}{% endif %}</dd>
+        <dt>Interval</dt><dd>{{ card.interval_days }} day{{ card.interval_days|pluralize }} <span class="text-muted">(mastered at {{ mastery_days }}+)</span></dd>
+        <dt>Ease</dt><dd>{{ card.ease }}</dd>
+        <dt>Reviews</dt><dd>{{ card.review_count }} · {{ card.lapses }} lapse{{ card.lapses|pluralize }}</dd>
+        {% if card.subject %}<dt>Subject</dt><dd><a href="{% url 'learning:subject_detail' card.subject_id %}">{{ card.subject.name }}</a></dd>{% endif %}
+        {% if card.course %}<dt>Course</dt><dd><a href="{% url 'learning:course_detail' card.course_id %}">{{ card.course.title }}</a></dd>{% endif %}
+        {% if card.topic %}<dt>Topic</dt><dd>{{ card.topic.title }}</dd>{% endif %}
+        <dt>Created</dt><dd class="mb-0">{{ card.created_at|date:"d M Y" }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

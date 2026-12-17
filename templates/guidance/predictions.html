@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Performance prediction{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:dashboard' %}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'guidance:home' %}">AI Learning Assistant</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Performance prediction</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0"><i class="bi bi-graph-up-arrow"></i> Performance prediction</h1>
+  <form method="post" action="{% url 'guidance:train' %}">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit"><i class="bi bi-cpu"></i> {% if active %}Retrain model{% else %}Train model{% endif %}</button>
+  </form>
+</div>
+
+<div class="alert alert-info small">
+  These are <strong>estimates</strong> based only on your own quiz history. They are predictions, not a guarantee, and they can be wrong.
+  Nothing here uses other people's data.
+</div>
+
+{% if problem %}<div class="alert alert-warning small">{{ problem }}</div>{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Model status</h2>
+      {% if active %}
+        <p class="mb-2"><span class="badge text-bg-success">Active</span> version {{ active.version }} · trained {{ active.trained_at|date:"d M Y, H:i" }}</p>
+        <p class="small text-muted mb-2">Learned from {{ active.n_train }} earlier attempts and checked on your {{ active.n_test }} most recent ones.</p>
+        <table class="table table-sm small mb-2">
+          <thead><tr><th>Check (on the {{ active.n_test }} recent attempts)</th><th>Model</th><th>Simple baseline</th></tr></thead>
+          <tbody>
+            <tr><td>Correct pass/fail calls</td><td><strong>{{ active.accuracy_percent }}%</strong></td><td>{{ active.rule_percent }}% (recent avg vs pass mark) · {{ active.majority_percent }}% (always guess the common result)</td></tr>
+            <tr><td>Ranking quality (AUC)</td><td><strong>{{ active.auc_display }}</strong></td><td>0.50 = coin flip</td></tr>
+            <tr><td>Probability error (Brier, lower is better)</td><td><strong>{{ active.brier_display }}</strong></td><td>{{ active.baseline_brier_display }} (overall pass rate)</td></tr>
+          </tbody>
+        </table>
+        <p class="small text-muted mb-0">With only {{ active.n_test }} test attempts these numbers are noisy. Treat the model as a rough guide.</p>
+      {% else %}
+        <p class="mb-2"><span class="badge text-bg-secondary">No model yet</span></p>
+        <p class="small mb-2"><strong>Not enough data yet.</strong> The model needs at least {{ min_rows }} quiz attempts that have an earlier attempt in the same topic or subject,
+          with both passes and fails. You have {{ rows_available }}.</p>
+        <div class="progress mb-2" style="height: 8px;" role="progressbar" aria-valuenow="{{ readiness_percent }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" style="width: {{ readiness_percent }}%"></div>
+        </div>
+        <p class="small text-muted mb-0">Link your quizzes to a subject or topic and keep practicing. Until then you will see a simple trend instead of a prediction.</p>
+      {% endif %}
+      {% if last_rejected %}
+        <div class="alert alert-warning small mt-3 mb-0"><strong>Latest training (v{{ last_rejected.version }}) was not used:</strong>
+          {% for note in last_rejected.notes %}{{ note }} {% endfor %}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="sv-card h-100">
+      <h2 class="h6 mb-3">Chance of passing your next quiz</h2>
+      {% if predictions %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Topic / subject</th><th>Attempts</th><th>Recent avg</th><th style="min-width: 190px;">Outlook</th></tr></thead>
+            <tbody>
+              {% for item in predictions %}
+                <tr>
+                  <td>{{ item.name }}{% if item.kind == "topic" and item.subject_name %}<div class="small text-muted">{{ item.subject_name }}</div>{% endif %}</td>
+                  <td>{{ item.attempts }}</td>
+                  <td>{{ item.recent_avg|floatformat:0 }}% <span class="small text-muted">(pass {{ item.passing|floatformat:0 }}%)</span></td>
+                  <td>
+                    {% if item.method == "model" %}
+                      <div class="d-flex justify-content-between small"><span>about</span><strong>{{ item.probability }}%</strong></div>
+                      <div class="progress" style="height: 8px;" role="progressbar" aria-valuenow="{{ item.probability }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar bg-{% if item.probability >= 70 %}success{% elif item.probability >= 40 %}warning{% else %}danger{% endif %}" style="width: {{ item.probability }}%"></div>
+                      </div>
+                    {% else %}
+                      <span class="badge text-bg-{% if item.outlook == 'above' %}success{% elif item.outlook == 'near' %}warning{% else %}danger{% endif %}">
+                        {% if item.outlook == "above" %}Recent average above pass mark{% elif item.outlook == "near" %}Recent average near pass mark{% else %}Recent average below pass mark{% endif %}</span>
+                      <div class="small text-muted">trend only, not a prediction</div>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if skipped %}<p class="small text-muted mt-3 mb-0">{{ skipped }} other area{{ skipped|pluralize }} have too few attempts to say anything yet.</p>{% endif %}
+      {% else %}
+        <div class="empty-state"><i class="bi bi-patch-question"></i>
+          <p class="mt-2 mb-2">No topic or subject has enough quiz attempts yet (at least 3 are needed for even a trend).</p>
+          <a href="{% url 'assessments:quiz_list' %}" class="btn btn-primary btn-sm">Quiz Center</a></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if influences %}
+  <div class="sv-card mb-3">
+    <h2 class="h6 mb-2">What the model pays attention to</h2>
+    <p class="small text-muted">Bigger number = bigger influence. Positive raises the pass chance, negative lowers it (values are relative, not percentages).</p>
+    <div class="row small">
+      {% for label, value in influences %}
+        <div class="col-md-6 d-flex justify-content-between border-bottom py-1"><span>{{ label }}</span><strong class="{% if value >= 0 %}text-success{% else %}text-danger{% endif %}">{{ value }}</strong></div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+{% if versions %}
+  <div class="sv-card">
+    <h2 class="h6 mb-3">Model history</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 small">
+        <thead><tr><th>Version</th><th>Status</th><th>Trained</th><th>Rows (train / test)</th><th>Accuracy</th></tr></thead>
+        <tbody>
+          {% for version in versions %}
+            <tr>
+              <td>v{{ version.version }}</td>
+              <td><span class="badge text-bg-{% if version.status == 'active' %}success{% elif version.status == 'rejected' %}warning{% else %}secondary{% endif %}">{{ version.get_status_display }}</span></td>
+              <td>{{ version.trained_at|date:"d M Y, H:i" }}</td>
+              <td>{{ version.n_train }} / {{ version.n_test }}</td>
+              <td>{% if version.accuracy_percent is not None %}{{ version.accuracy_percent }}%{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
